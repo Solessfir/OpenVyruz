@@ -1,6 +1,5 @@
 #include "Game/Extras.h"
 
-#include "Game/Input.h"
 #include "Game/Language.h"
 #include "Game/Loop.h"
 #include "Game/Verify.h"

@@ -12,7 +12,6 @@
 #include "Game/Verify.h"
 #include "Pg/Font.h"
 #include "Pg/Gaf.h"
-#include "Pg/Sound.h"
 #include "Platform/Window.h"
 #include "Render/LevelScene.h"
 
@@ -27,7 +26,6 @@
 #include <format>
 #include <functional>
 #include <limits>
-#include <numbers>
 #include <ranges>
 #include <thread>
 #include <tuple>
