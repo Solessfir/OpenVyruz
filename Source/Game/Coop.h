@@ -174,6 +174,8 @@ private:
     FCoopLink() = default;
     void Receive(uint32_t Peer, std::span<const uint8_t> Bytes);
     std::optional<uint8_t> SlotOf(uint32_t Peer) const;
+    void SendToWelcomed(std::span<const uint8_t> Bytes, Net::EChannel Channel);
+    void BroadcastMembers();
     void SendCreatedTo(std::optional<uint32_t> Peer, const std::vector<FCoopCreated>& Created);
 
     Net::FEndpoint Endpoint;
@@ -192,6 +194,8 @@ private:
     std::optional<FCoopSession> LevelSession;
     std::vector<FCoopMember> Members;
     std::vector<std::pair<uint32_t, uint8_t>> PeerSlots;
+    // Connected peers that have not sent Hello yet, with their connect tick (ms) so silent peers time out.
+    std::vector<std::pair<uint32_t, uint64_t>> UnwelcomedPeers;
     std::vector<std::optional<FCoopShip>> Ships = std::vector<std::optional<FCoopShip>>(Net::MaxPeers + 1);
     std::optional<std::string> PendingLevel;
     std::optional<FCoopSnapshot> PendingSnapshot;

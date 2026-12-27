@@ -1,6 +1,7 @@
 #include "Game/Coop.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <iterator>
 #include <utility>
@@ -32,6 +33,20 @@ enum class ERefusal : uint8_t
 
 // Lists in a message are bounded, so a bad count cannot make a reader allocate without end.
 constexpr uint32_t MaxListEntries = 1u << 16;
+constexpr uint32_t MaxPlayerEntries = uint32_t(Net::MaxPeers) + 1;
+constexpr uint32_t MaxAmmoEntries = 32;
+constexpr uint32_t MaxKeyEntries = 256;
+constexpr uint32_t MaxPendingEntries = 4096;
+constexpr uint64_t HandshakeTimeoutMilliseconds = 5000;
+
+constexpr uint8_t FlagBit0 = 1u << 0;
+constexpr uint8_t FlagBit1 = 1u << 1;
+constexpr uint8_t FlagBit2 = 1u << 2;
+
+uint64_t NowMs()
+{
+    return uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count());
+}
 
 void PutShip(Net::FWriter& Writer, const FCoopShip& Ship)
 {
@@ -46,7 +61,7 @@ void PutShip(Net::FWriter& Writer, const FCoopShip& Ship)
     Writer.Put(uint8_t(Ship.Pose));
     Writer.Put(uint8_t(Ship.TargetPose));
     Writer.Put(Ship.ReactorMilliseconds);
-    Writer.Put(uint8_t((Ship.bFire ? 1 : 0) | (Ship.bThrust ? 2 : 0) | (Ship.bInvisible ? 4 : 0)));
+    Writer.Put(uint8_t((Ship.bFire ? FlagBit0 : 0) | (Ship.bThrust ? FlagBit1 : 0) | (Ship.bInvisible ? FlagBit2 : 0)));
     Writer.Put(Ship.WeaponSlot);
     Writer.Put(Ship.Respawns);
 }
@@ -66,9 +81,9 @@ FCoopShip ReadShip(Net::FReader& Reader)
     Ship.TargetPose = Reader.Get<uint8_t>();
     Ship.ReactorMilliseconds = Reader.Get<uint32_t>();
     const uint8_t Flags = Reader.Get<uint8_t>();
-    Ship.bFire = (Flags & 1) != 0;
-    Ship.bThrust = (Flags & 2) != 0;
-    Ship.bInvisible = (Flags & 4) != 0;
+    Ship.bFire = (Flags & FlagBit0) != 0;
+    Ship.bThrust = (Flags & FlagBit1) != 0;
+    Ship.bInvisible = (Flags & FlagBit2) != 0;
     Ship.WeaponSlot = Reader.Get<uint8_t>();
     Ship.Respawns = Reader.Get<uint32_t>();
     return Ship;
@@ -87,12 +102,6 @@ void PutLevel(Net::FWriter& Writer, const uint32_t Serial, const std::string& Pa
     }
 }
 
-uint32_t GetCount(Net::FReader& Reader)
-{
-    const uint32_t Count = Reader.Get<uint32_t>();
-    return Count <= MaxListEntries ? Count : 0;
-}
-
 void PutBits(Net::FWriter& Writer, const std::vector<uint8_t>& Bits)
 {
     Writer.Put(uint32_t(Bits.size()));
@@ -104,7 +113,7 @@ void PutBits(Net::FWriter& Writer, const std::vector<uint8_t>& Bits)
 
 std::vector<uint8_t> GetBits(Net::FReader& Reader)
 {
-    std::vector<uint8_t> Bits(GetCount(Reader));
+    std::vector<uint8_t> Bits(Reader.GetCount(MaxListEntries, 1));
     for (uint8_t& Byte : Bits)
     {
         Byte = Reader.Get<uint8_t>();
@@ -149,9 +158,33 @@ std::optional<uint8_t> FCoopLink::SlotOf(const uint32_t Peer) const
     return Found != PeerSlots.end() ? std::optional(Found->second) : std::nullopt;
 }
 
+void FCoopLink::SendToWelcomed(const std::span<const uint8_t> Bytes, const Net::EChannel Channel)
+{
+    for (const auto& [Peer, Slot] : PeerSlots)
+    {
+        Endpoint.Send(Peer, Bytes, Channel);
+    }
+}
+
+void FCoopLink::BroadcastMembers()
+{
+    Net::FWriter List;
+    List.Put(EMessage::Members);
+    List.Put(uint32_t(Members.size()));
+    for (const FCoopMember& Member : Members)
+    {
+        List.Put(Member.Slot);
+        List.PutString(Member.Name);
+    }
+
+    SendToWelcomed(List.Data(), Net::EChannel::Reliable);
+    Discovery.SetMuted(Members.size() >= MaxPlayerEntries);
+}
+
 void FCoopLink::Poll()
 {
-    Discovery.Poll(0);
+    const uint64_t Now = NowMs();
+    Discovery.Poll(uint32_t(Now));
     for (Net::FEvent& Event : Endpoint.Poll())
     {
         switch (Event.Kind)
@@ -164,10 +197,16 @@ void FCoopLink::Poll()
                 Writer.Put(CoopProtocolVersion);
                 Writer.PutString(LocalName);
                 Endpoint.Send(Event.Peer, Writer.Data(), Net::EChannel::Reliable);
+                Endpoint.Flush();
+            }
+            else
+            {
+                UnwelcomedPeers.emplace_back(Event.Peer, Now);
             }
 
             break;
         case Net::EEventKind::Disconnected:
+            std::erase_if(UnwelcomedPeers, [&](const auto& Entry) { return Entry.first == Event.Peer; });
             if (!bHost)
             {
                 bLost = true;
@@ -179,6 +218,8 @@ void FCoopLink::Poll()
                 std::erase_if(Members, [&](const FCoopMember& Member) { return Member.Slot == *Slot; });
                 Ships[*Slot].reset();
                 Left.push_back(*Slot);
+                BroadcastMembers();
+                Endpoint.Flush();
                 std::printf("Co-op: player %u left\n", unsigned(*Slot));
             }
 
@@ -187,6 +228,20 @@ void FCoopLink::Poll()
             Receive(Event.Peer, Event.Bytes);
             break;
         }
+    }
+
+    if (bHost && !UnwelcomedPeers.empty())
+    {
+        std::erase_if(UnwelcomedPeers, [&](const auto& Entry)
+        {
+            if (Now - Entry.second >= HandshakeTimeoutMilliseconds)
+            {
+                Endpoint.Disconnect(Entry.first);
+                return true;
+            }
+
+            return false;
+        });
     }
 }
 
@@ -201,11 +256,13 @@ void FCoopLink::Receive(const uint32_t Peer, const std::span<const uint8_t> Byte
         // A client of another version, whose Hello may go on differently, or one past the last slot is told why it cannot join.
         const auto Refuse = [&](const ERefusal Reason)
         {
-            Net::FWriter Refusal;
-            Refusal.Put(EMessage::Refused);
-            Refusal.Put(Reason);
-            Endpoint.Send(Peer, Refusal.Data(), Net::EChannel::Reliable);
+            std::erase_if(UnwelcomedPeers, [&](const auto& Entry) { return Entry.first == Peer; });
+            Net::FWriter Packet;
+            Packet.Put(EMessage::Refused);
+            Packet.Put(Reason);
+            Endpoint.Send(Peer, Packet.Data(), Net::EChannel::Reliable);
             Endpoint.Disconnect(Peer);
+            Endpoint.Flush();
         };
         const uint32_t Version = Reader.Get<uint32_t>();
         if (!bHost || !Reader.IsGood() || SlotOf(Peer))
@@ -220,7 +277,7 @@ void FCoopLink::Receive(const uint32_t Peer, const std::span<const uint8_t> Byte
         }
 
         const std::string Name = Reader.GetString();
-        if (!Reader.IsGood())
+        if (!Reader.IsGood() || !Reader.AtEnd())
         {
             return;
         }
@@ -237,6 +294,7 @@ void FCoopLink::Receive(const uint32_t Peer, const std::span<const uint8_t> Byte
             return;
         }
 
+        std::erase_if(UnwelcomedPeers, [&](const auto& Entry) { return Entry.first == Peer; });
         PeerSlots.emplace_back(Peer, Slot);
         Members.push_back({ .Slot = Slot, .Name = Name });
         Joined.push_back(Slot);
@@ -247,16 +305,7 @@ void FCoopLink::Receive(const uint32_t Peer, const std::span<const uint8_t> Byte
         Welcome.Put(Slot);
         Endpoint.Send(Peer, Welcome.Data(), Net::EChannel::Reliable);
         // Everyone learns who is in, and the newcomer the level and what the host made in it so far.
-        Net::FWriter List;
-        List.Put(EMessage::Members);
-        List.Put(uint32_t(Members.size()));
-        for (const FCoopMember& Member : Members)
-        {
-            List.Put(Member.Slot);
-            List.PutString(Member.Name);
-        }
-
-        Endpoint.SendToAll(List.Data(), Net::EChannel::Reliable);
+        BroadcastMembers();
         if (!CurrentLevel.empty())
         {
             Net::FWriter Level;
@@ -265,17 +314,25 @@ void FCoopLink::Receive(const uint32_t Peer, const std::span<const uint8_t> Byte
             SendCreatedTo(Peer, AllCreated);
         }
 
+        Endpoint.Flush();
         break;
     }
     case EMessage::Welcome:
-        LocalSlot = Reader.Get<uint8_t>();
-        bWelcomed = !bHost && Reader.IsGood() && LocalSlot != HostSlot && LocalSlot <= Net::MaxPeers;
-        std::printf("Co-op: joined as player %u\n", unsigned(LocalSlot));
+    {
+        const uint8_t Slot = Reader.Get<uint8_t>();
+        if (!bHost && !bWelcomed && Reader.IsGood() && Reader.AtEnd() && Slot != HostSlot && Slot <= Net::MaxPeers)
+        {
+            LocalSlot = Slot;
+            bWelcomed = true;
+            std::printf("Co-op: joined as player %u\n", unsigned(LocalSlot));
+        }
+
         break;
+    }
     case EMessage::Refused:
     {
         const ERefusal Reason = Reader.Get<ERefusal>();
-        if (!bHost && !bWelcomed)
+        if (!bHost && !bWelcomed && Reader.IsGood())
         {
             Refusal = Reason == ERefusal::Full ? "The game is full." : "The host plays another version.";
             bLost = true;
@@ -287,14 +344,15 @@ void FCoopLink::Receive(const uint32_t Peer, const std::span<const uint8_t> Byte
     }
     case EMessage::Members:
     {
-        std::vector<FCoopMember> List(GetCount(Reader));
+        constexpr size_t MinMemberBytes = 1 + sizeof(uint32_t);
+        std::vector<FCoopMember> List(Reader.GetCount(MaxPlayerEntries, MinMemberBytes));
         for (FCoopMember& Member : List)
         {
             Member.Slot = Reader.Get<uint8_t>();
             Member.Name = Reader.GetString();
         }
 
-        if (!bHost && bWelcomed && Reader.IsGood())
+        if (!bHost && bWelcomed && Reader.IsGood() && Reader.AtEnd())
         {
             Members = std::move(List);
         }
@@ -313,7 +371,7 @@ void FCoopLink::Receive(const uint32_t Peer, const std::span<const uint8_t> Byte
             Session->Objects = Reader.GetString(Net::MaxFileBytes);
         }
 
-        if (!bHost && bWelcomed && Reader.IsGood())
+        if (!bHost && bWelcomed && Reader.IsGood() && Reader.AtEnd())
         {
             LevelSession = std::move(Session);
             PendingLevel = std::move(Path);
@@ -321,6 +379,7 @@ void FCoopLink::Receive(const uint32_t Peer, const std::span<const uint8_t> Byte
             PendingCreated.clear();
             PendingSnapshot.reset();
             PendingMessages.clear();
+            PendingVoices.clear();
         }
 
         break;
@@ -331,7 +390,7 @@ void FCoopLink::Receive(const uint32_t Peer, const std::span<const uint8_t> Byte
         FCoopShip Ship = ReadShip(Reader);
         const std::optional<uint8_t> Slot = SlotOf(Peer);
         // A client moves only its own ship, and only in the level it plays now.
-        if (bHost && Reader.IsGood() && Slot && Serial == LevelSerial)
+        if (bHost && Reader.IsGood() && Reader.AtEnd() && Slot && Serial == LevelSerial)
         {
             Ship.Slot = *Slot;
             Ships[*Slot] = Ship;
@@ -347,7 +406,8 @@ void FCoopLink::Receive(const uint32_t Peer, const std::span<const uint8_t> Byte
         Snapshot.bPaused = Reader.Get<uint8_t>() != 0;
         Snapshot.Money = Reader.Get<float>();
         Snapshot.Earned = Reader.Get<float>();
-        Snapshot.Keys.resize(GetCount(Reader));
+        constexpr size_t MinKeyBytes = sizeof(int32_t) * 3 + 1 + sizeof(uint32_t);
+        Snapshot.Keys.resize(Reader.GetCount(MaxKeyEntries, MinKeyBytes));
         for (FCoopKey& Key : Snapshot.Keys)
         {
             Key.Id = Reader.Get<int32_t>();
@@ -357,7 +417,8 @@ void FCoopLink::Receive(const uint32_t Peer, const std::span<const uint8_t> Byte
             Key.CodeString = Reader.GetString();
         }
 
-        Snapshot.Players.resize(GetCount(Reader));
+        constexpr size_t MinPlayerBytes = 32;
+        Snapshot.Players.resize(Reader.GetCount(MaxPlayerEntries, MinPlayerBytes));
         for (FCoopPlayer& Player : Snapshot.Players)
         {
             Player.Ship = ReadShip(Reader);
@@ -367,19 +428,20 @@ void FCoopLink::Receive(const uint32_t Peer, const std::span<const uint8_t> Byte
             Player.Shield = Reader.Get<float>();
             Player.ShieldMax = Reader.Get<float>();
             const uint8_t Flags = Reader.Get<uint8_t>();
-            Player.bDown = (Flags & 1) != 0;
-            Player.bDead = (Flags & 2) != 0;
+            Player.bDown = (Flags & FlagBit0) != 0;
+            Player.bDead = (Flags & FlagBit1) != 0;
             Player.Collected = Reader.Get<uint32_t>();
             Player.Surprises = Reader.Get<uint32_t>();
             Player.Surprise = Reader.Get<uint8_t>();
-            Player.Ammo.resize(GetCount(Reader));
+            Player.Ammo.resize(Reader.GetCount(MaxAmmoEntries, sizeof(float)));
             for (float& Count : Player.Ammo)
             {
                 Count = Reader.Get<float>();
             }
         }
 
-        Snapshot.Bodies.resize(GetCount(Reader));
+        constexpr size_t MinBodyBytes = sizeof(uint32_t) + sizeof(float) * 4 + 5;
+        Snapshot.Bodies.resize(Reader.GetCount(MaxListEntries, MinBodyBytes));
         for (FCoopBody& Body : Snapshot.Bodies)
         {
             Body.Object = Reader.Get<uint32_t>();
@@ -392,13 +454,14 @@ void FCoopLink::Receive(const uint32_t Peer, const std::span<const uint8_t> Byte
             Body.Energy = Reader.Get<float>();
             Body.Shield = Reader.Get<float>();
             const uint8_t Flags = Reader.Get<uint8_t>();
-            Body.bInvisible = (Flags & 1) != 0;
-            Body.bPassable = (Flags & 2) != 0;
+            Body.bInvisible = (Flags & FlagBit0) != 0;
+            Body.bPassable = (Flags & FlagBit1) != 0;
         }
 
         Snapshot.Removed = GetBits(Reader);
         Snapshot.Wrecked = GetBits(Reader);
-        Snapshot.Takers.resize(GetCount(Reader));
+        constexpr size_t MinTakerBytes = sizeof(uint32_t) + sizeof(uint8_t);
+        Snapshot.Takers.resize(Reader.GetCount(MaxListEntries, MinTakerBytes));
         for (auto& [Object, Slots] : Snapshot.Takers)
         {
             Object = Reader.Get<uint32_t>();
@@ -406,7 +469,7 @@ void FCoopLink::Receive(const uint32_t Peer, const std::span<const uint8_t> Byte
         }
 
         // A snapshot comes unreliably and may overtake the level's change: only one of the level the game plays now applies.
-        if (!bHost && bWelcomed && Reader.IsGood() && Serial == LevelSerial && !PendingLevel)
+        if (!bHost && bWelcomed && Reader.IsGood() && Reader.AtEnd() && Serial == LevelSerial && !PendingLevel)
         {
             PendingSnapshot = std::move(Snapshot);
         }
@@ -415,7 +478,8 @@ void FCoopLink::Receive(const uint32_t Peer, const std::span<const uint8_t> Byte
     }
     case EMessage::Created:
     {
-        std::vector<FCoopCreated> Created(GetCount(Reader));
+        constexpr size_t MinCreatedBytes = sizeof(uint32_t) * 2 + sizeof(float) * 2;
+        std::vector<FCoopCreated> Created(Reader.GetCount(MaxPendingEntries, MinCreatedBytes));
         for (FCoopCreated& Object : Created)
         {
             Object.Object = Reader.Get<uint32_t>();
@@ -424,19 +488,22 @@ void FCoopLink::Receive(const uint32_t Peer, const std::span<const uint8_t> Byte
             Object.Position.Y = Reader.Get<float>();
         }
 
-        if (!bHost && bWelcomed && Reader.IsGood())
+        if (!bHost && bWelcomed && Reader.IsGood() && Reader.AtEnd())
         {
-            PendingCreated.insert(PendingCreated.end(), Created.begin(), Created.end());
+            const size_t Room = PendingCreated.size() < MaxPendingEntries ? MaxPendingEntries - PendingCreated.size() : 0;
+            const size_t Take = std::min(Created.size(), Room);
+            PendingCreated.insert(PendingCreated.end(), std::make_move_iterator(Created.begin()), std::make_move_iterator(Created.begin() + std::ptrdiff_t(Take)));
         }
 
         break;
     }
     case EMessage::Pause:
-        PauseRequests += bHost && SlotOf(Peer) ? 1 : 0;
+        PauseRequests += bHost && Reader.AtEnd() && SlotOf(Peer) ? 1 : 0;
         break;
     case EMessage::Messages:
     {
-        std::vector<std::pair<FMessage, EMessagePlacement>> Messages(GetCount(Reader));
+        constexpr size_t MinMessageBytes = sizeof(uint32_t) * 6 + sizeof(float) * 4 + 3 + sizeof(int32_t);
+        std::vector<std::pair<FMessage, EMessagePlacement>> Messages(Reader.GetCount(MaxPendingEntries, MinMessageBytes));
         for (auto& [Message, Placement] : Messages)
         {
             Message.Text = Reader.GetString();
@@ -446,9 +513,9 @@ void FCoopLink::Receive(const uint32_t Peer, const std::span<const uint8_t> Byte
             Message.VelocityY = Reader.Get<float>();
             Message.LifeMilliseconds = Reader.Get<uint32_t>();
             const uint8_t Flags = Reader.Get<uint8_t>();
-            Message.bWorld = (Flags & 1) != 0;
-            Message.bTypewriter = (Flags & 2) != 0;
-            Message.bFade = (Flags & 4) != 0;
+            Message.bWorld = (Flags & FlagBit0) != 0;
+            Message.bTypewriter = (Flags & FlagBit1) != 0;
+            Message.bFade = (Flags & FlagBit2) != 0;
             Message.Gaf = EMessageGaf(std::min<uint8_t>(Reader.Get<uint8_t>(), uint8_t(EMessageGaf::Surprise)));
             Message.Font = Reader.Get<uint32_t>();
             Message.Color.Alpha = Reader.Get<uint32_t>();
@@ -458,16 +525,19 @@ void FCoopLink::Receive(const uint32_t Peer, const std::span<const uint8_t> Byte
             Placement = EMessagePlacement(std::min<uint8_t>(Reader.Get<uint8_t>(), uint8_t(EMessagePlacement::KeepExisting)));
         }
 
-        if (!bHost && bWelcomed && Reader.IsGood())
+        if (!bHost && bWelcomed && Reader.IsGood() && Reader.AtEnd())
         {
-            PendingMessages.insert(PendingMessages.end(), std::make_move_iterator(Messages.begin()), std::make_move_iterator(Messages.end()));
+            const size_t Room = PendingMessages.size() < MaxPendingEntries ? MaxPendingEntries - PendingMessages.size() : 0;
+            const size_t Take = std::min(Messages.size(), Room);
+            PendingMessages.insert(PendingMessages.end(), std::make_move_iterator(Messages.begin()), std::make_move_iterator(Messages.begin() + std::ptrdiff_t(Take)));
         }
 
         break;
     }
     case EMessage::Voices:
     {
-        std::vector<FVoiceLine> Voices(GetCount(Reader));
+        constexpr size_t MinVoiceBytes = 1 + sizeof(uint32_t) * 3;
+        std::vector<FVoiceLine> Voices(Reader.GetCount(MaxPendingEntries, MinVoiceBytes));
         for (FVoiceLine& Line : Voices)
         {
             Line.Voice = EVoice(std::min<uint8_t>(Reader.Get<uint8_t>(), uint8_t(EVoice::WantMore)));
@@ -476,9 +546,11 @@ void FCoopLink::Receive(const uint32_t Peer, const std::span<const uint8_t> Byte
             Line.Hold = Reader.Get<uint32_t>();
         }
 
-        if (!bHost && bWelcomed && Reader.IsGood())
+        if (!bHost && bWelcomed && Reader.IsGood() && Reader.AtEnd())
         {
-            PendingVoices.insert(PendingVoices.end(), Voices.begin(), Voices.end());
+            const size_t Room = PendingVoices.size() < MaxPendingEntries ? MaxPendingEntries - PendingVoices.size() : 0;
+            const size_t Take = std::min(Voices.size(), Room);
+            PendingVoices.insert(PendingVoices.end(), Voices.begin(), Voices.begin() + std::ptrdiff_t(Take));
         }
 
         break;
@@ -494,7 +566,8 @@ void FCoopLink::AnnounceLevel(const std::string_view LevelPath, std::optional<FC
     ++LevelSerial;
     Net::FWriter Writer;
     PutLevel(Writer, LevelSerial, CurrentLevel, LevelSession);
-    Endpoint.SendToAll(Writer.Data(), Net::EChannel::Reliable);
+    SendToWelcomed(Writer.Data(), Net::EChannel::Reliable);
+    Endpoint.Flush();
 }
 
 std::optional<std::string> FCoopLink::TakeLevel()
@@ -510,6 +583,7 @@ void FCoopLink::SendShip(const FCoopShip& Ship)
     Writer.Put(LevelSerial);
     PutShip(Writer, Ship);
     Endpoint.SendToAll(Writer.Data(), Net::EChannel::Unreliable);
+    Endpoint.Flush();
 }
 
 std::optional<FCoopShip> FCoopLink::TakeShip(const uint8_t Slot)
@@ -545,7 +619,7 @@ void FCoopLink::SendSnapshot(const FCoopSnapshot& Snapshot)
         Writer.Put(Player.EnergyMax);
         Writer.Put(Player.Shield);
         Writer.Put(Player.ShieldMax);
-        Writer.Put(uint8_t((Player.bDown ? 1 : 0) | (Player.bDead ? 2 : 0)));
+        Writer.Put(uint8_t((Player.bDown ? FlagBit0 : 0) | (Player.bDead ? FlagBit1 : 0)));
         Writer.Put(Player.Collected);
         Writer.Put(Player.Surprises);
         Writer.Put(Player.Surprise);
@@ -568,7 +642,7 @@ void FCoopLink::SendSnapshot(const FCoopSnapshot& Snapshot)
         Writer.Put(int8_t(Body.TurretDirection));
         Writer.Put(Body.Energy);
         Writer.Put(Body.Shield);
-        Writer.Put(uint8_t((Body.bInvisible ? 1 : 0) | (Body.bPassable ? 2 : 0)));
+        Writer.Put(uint8_t((Body.bInvisible ? FlagBit0 : 0) | (Body.bPassable ? FlagBit1 : 0)));
     }
 
     PutBits(Writer, Snapshot.Removed);
@@ -580,12 +654,15 @@ void FCoopLink::SendSnapshot(const FCoopSnapshot& Snapshot)
         Writer.Put(Slots);
     }
 
-    Endpoint.SendToAll(Writer.Data(), Net::EChannel::Unreliable);
+    SendToWelcomed(Writer.Data(), Net::EChannel::Unreliable);
+    Endpoint.Flush();
 }
 
 void FCoopLink::SendCreated(const std::vector<FCoopCreated>& Created)
 {
-    AllCreated.insert(AllCreated.end(), Created.begin(), Created.end());
+    const size_t Room = AllCreated.size() < MaxPendingEntries ? MaxPendingEntries - AllCreated.size() : 0;
+    const size_t Take = std::min(Created.size(), Room);
+    AllCreated.insert(AllCreated.end(), Created.begin(), Created.begin() + std::ptrdiff_t(Take));
     SendCreatedTo(std::nullopt, Created);
 }
 
@@ -613,8 +690,10 @@ void FCoopLink::SendCreatedTo(const std::optional<uint32_t> Peer, const std::vec
     }
     else
     {
-        Endpoint.SendToAll(Writer.Data(), Net::EChannel::Reliable);
+        SendToWelcomed(Writer.Data(), Net::EChannel::Reliable);
     }
+
+    Endpoint.Flush();
 }
 
 void FCoopLink::SendMessages(const uint8_t Slot, const std::span<const std::pair<FMessage, EMessagePlacement>> Messages)
@@ -649,7 +728,7 @@ void FCoopLink::SendMessages(const uint8_t Slot, const std::span<const std::pair
         Writer.Put(Message.VelocityX);
         Writer.Put(Message.VelocityY);
         Writer.Put(Message.LifeMilliseconds);
-        Writer.Put(uint8_t((Message.bWorld ? 1 : 0) | (Message.bTypewriter ? 2 : 0) | (Message.bFade ? 4 : 0)));
+        Writer.Put(uint8_t((Message.bWorld ? FlagBit0 : 0) | (Message.bTypewriter ? FlagBit1 : 0) | (Message.bFade ? FlagBit2 : 0)));
         Writer.Put(uint8_t(Message.Gaf));
         Writer.Put(Message.Font);
         Writer.Put(Message.Color.Alpha);
@@ -660,6 +739,7 @@ void FCoopLink::SendMessages(const uint8_t Slot, const std::span<const std::pair
     }
 
     Endpoint.Send(Peer->first, Writer.Data(), Net::EChannel::Reliable);
+    Endpoint.Flush();
 }
 
 void FCoopLink::SendVoices(const uint8_t Slot, const std::span<const FVoiceLine> Voices)
@@ -682,6 +762,7 @@ void FCoopLink::SendVoices(const uint8_t Slot, const std::span<const FVoiceLine>
     }
 
     Endpoint.Send(Peer->first, Writer.Data(), Net::EChannel::Reliable);
+    Endpoint.Flush();
 }
 
 void FCoopLink::RequestPause()
@@ -689,6 +770,7 @@ void FCoopLink::RequestPause()
     Net::FWriter Writer;
     Writer.Put(EMessage::Pause);
     Endpoint.SendToAll(Writer.Data(), Net::EChannel::Reliable);
+    Endpoint.Flush();
 }
 
 std::vector<std::pair<FMessage, EMessagePlacement>> FCoopLink::TakeMessages()

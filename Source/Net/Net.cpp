@@ -93,13 +93,18 @@ bool FEndpoint::Host(const uint16_t Port)
     Address.host = ENET_HOST_ANY;
     Address.port = Port;
     State->Host = enet_host_create(&Address, MaxPeers + RefusalPeerSlots, ChannelCount, 0, 0);
-    State->bHost = State->Host != nullptr;
     if (!State->Host)
     {
         std::fprintf(stderr, "Cannot listen on UDP port %u\n", unsigned(Port));
+        Close();
+        return false;
     }
 
-    return State->Host != nullptr;
+    // The host only receives small Hello, Ship and Pause packets; cap packet size so a peer cannot force multi-MB allocations.
+    constexpr size_t MaxHostPacketBytes = 16u << 10;
+    State->Host->maximumPacketSize = MaxHostPacketBytes;
+    State->bHost = true;
+    return true;
 }
 
 bool FEndpoint::Connect(const std::string_view Address, const uint16_t Port)
@@ -114,6 +119,7 @@ bool FEndpoint::Connect(const std::string_view Address, const uint16_t Port)
     State->Host = enet_host_create(nullptr, 1, ChannelCount, 0, 0);
     if (!State->Host)
     {
+        Close();
         return false;
     }
 
@@ -122,6 +128,7 @@ bool FEndpoint::Connect(const std::string_view Address, const uint16_t Port)
     if (enet_address_set_host(&Target, Name.c_str()) != 0)
     {
         std::fprintf(stderr, "Cannot resolve %s\n", Name.c_str());
+        Close();
         return false;
     }
 
@@ -129,16 +136,12 @@ bool FEndpoint::Connect(const std::string_view Address, const uint16_t Port)
     ENetPeer* const Peer = enet_host_connect(State->Host, &Target, ChannelCount, 0);
     if (!Peer)
     {
+        Close();
         return false;
     }
 
     State->IdOf(Peer);
     return true;
-}
-
-bool FEndpoint::IsHost() const
-{
-    return State->bHost;
 }
 
 std::vector<FEvent> FEndpoint::Poll()
@@ -200,7 +203,10 @@ void FEndpoint::Send(const uint32_t Peer, const std::span<const uint8_t> Bytes, 
 
     if (ENetPacket* const Packet = enet_packet_create(Bytes.data(), Bytes.size(), PacketFlags(Channel)))
     {
-        enet_peer_send(Target, uint8_t(Channel), Packet);
+        if (enet_peer_send(Target, uint8_t(Channel), Packet) < 0)
+        {
+            enet_packet_destroy(Packet);
+        }
     }
 }
 
@@ -214,6 +220,14 @@ void FEndpoint::SendToAll(const std::span<const uint8_t> Bytes, const EChannel C
     if (ENetPacket* const Packet = enet_packet_create(Bytes.data(), Bytes.size(), PacketFlags(Channel)))
     {
         enet_host_broadcast(State->Host, uint8_t(Channel), Packet);
+    }
+}
+
+void FEndpoint::Flush()
+{
+    if (State->Host)
+    {
+        enet_host_flush(State->Host);
     }
 }
 
@@ -247,7 +261,10 @@ void FEndpoint::Close()
                 enet_packet_destroy(Event.packet);
             }
 
-            Answering -= Event.type == ENET_EVENT_TYPE_DISCONNECT ? 1 : 0;
+            if (Event.type == ENET_EVENT_TYPE_DISCONNECT && Answering > 0)
+            {
+                --Answering;
+            }
         }
 
         enet_host_destroy(State->Host);
@@ -268,11 +285,37 @@ namespace
 constexpr std::string_view Question = "VYRUZ?";
 constexpr std::string_view Reply = "VYRUZ!";
 constexpr uint32_t AskMilliseconds = 1000;
+constexpr uint32_t HostExpireMilliseconds = 5000;
 constexpr size_t MaxDatagram = 256;
+constexpr size_t MaxPolledDatagrams = 32;
+constexpr size_t MaxFoundGames = 32;
+constexpr size_t MaxDiscoveryNameBytes = 40;
+constexpr size_t IpBufferBytes = 64;
+constexpr std::intptr_t InvalidSocketValue = -1;
 
 ENetSocket SocketOf(const std::intptr_t Socket)
 {
-    return Socket == -1 ? ENET_SOCKET_NULL : ENetSocket(Socket);
+    return Socket == InvalidSocketValue ? ENET_SOCKET_NULL : ENetSocket(Socket);
+}
+
+std::string CleanDiscoveryName(const std::string_view Raw)
+{
+    std::string Out;
+    Out.reserve(std::min(Raw.size(), MaxDiscoveryNameBytes));
+    for (const char Ch : Raw)
+    {
+        if (Out.size() >= MaxDiscoveryNameBytes)
+        {
+            break;
+        }
+
+        if (static_cast<unsigned char>(Ch) >= 0x20 && Ch != 0x7f)
+        {
+            Out.push_back(Ch);
+        }
+    }
+
+    return Out;
 }
 }
 
@@ -283,10 +326,10 @@ FDiscovery::~FDiscovery()
 
 void FDiscovery::Close()
 {
-    if (Socket != -1)
+    if (Socket != InvalidSocket)
     {
         enet_socket_destroy(SocketOf(Socket));
-        Socket = -1;
+        Socket = InvalidSocket;
     }
 
     if (bAcquired)
@@ -344,12 +387,13 @@ bool FDiscovery::Search()
     bAnswering = false;
     bAsked = false;
     Found.clear();
+    FoundAt.clear();
     return true;
 }
 
 void FDiscovery::Poll(const uint32_t NowMilliseconds)
 {
-    if (Socket == -1)
+    if (Socket == InvalidSocket)
     {
         return;
     }
@@ -369,7 +413,7 @@ void FDiscovery::Poll(const uint32_t NowMilliseconds)
     }
 
     std::array<char, MaxDatagram> Received{};
-    for (;;)
+    for (size_t Count = 0; Count < MaxPolledDatagrams; ++Count)
     {
         ENetAddress From{};
         ENetBuffer Buffer{};
@@ -382,7 +426,7 @@ void FDiscovery::Poll(const uint32_t NowMilliseconds)
         }
 
         const std::string_view Datagram(Received.data(), size_t(Length));
-        if (bAnswering && Datagram == Question)
+        if (bAnswering && !bMuted && Datagram == Question)
         {
             const std::string Text = std::string(Reply) + Name;
             ENetBuffer Response{};
@@ -392,10 +436,35 @@ void FDiscovery::Poll(const uint32_t NowMilliseconds)
         }
         else if (!bAnswering && Datagram.starts_with(Reply))
         {
-            std::array<char, 64> Ip{};
-            if (enet_address_get_host_ip(&From, Ip.data(), Ip.size()) == 0 && !std::ranges::contains(Found, std::string(Ip.data()), &FFoundGame::Address))
+            std::array<char, IpBufferBytes> Ip{};
+            if (enet_address_get_host_ip(&From, Ip.data(), Ip.size()) == 0)
             {
-                Found.push_back({ .Address = Ip.data(), .Name = std::string(Datagram.substr(Reply.size())) });
+                const std::string Addr(Ip.data());
+                const std::string HostName = CleanDiscoveryName(Datagram.substr(Reply.size()));
+                const auto Existing = std::ranges::find(Found, Addr, &FFoundGame::Address);
+                if (Existing != Found.end())
+                {
+                    const size_t Index = size_t(Existing - Found.begin());
+                    Existing->Name = HostName;
+                    FoundAt[Index] = NowMilliseconds;
+                }
+                else if (Found.size() < MaxFoundGames)
+                {
+                    Found.push_back({ .Address = Addr, .Name = HostName });
+                    FoundAt.push_back(NowMilliseconds);
+                }
+            }
+        }
+    }
+
+    if (!bAnswering)
+    {
+        for (size_t Index = Found.size(); Index-- > 0;)
+        {
+            if (NowMilliseconds - FoundAt[Index] >= HostExpireMilliseconds)
+            {
+                Found.erase(Found.begin() + std::ptrdiff_t(Index));
+                FoundAt.erase(FoundAt.begin() + std::ptrdiff_t(Index));
             }
         }
     }
@@ -437,7 +506,8 @@ std::optional<std::pair<std::string, uint16_t>> ParseAddress(const std::string_v
 
     uint16_t Port = 0;
     const std::string_view PortText = Text.substr(Colon + 1);
-    if (Colon == 0 || std::from_chars(PortText.data(), PortText.data() + PortText.size(), Port).ec != std::errc{} || Port == 0)
+    const auto [End, Error] = std::from_chars(PortText.data(), PortText.data() + PortText.size(), Port);
+    if (Colon == 0 || Error != std::errc{} || End != PortText.data() + PortText.size() || Port == 0)
     {
         return std::nullopt;
     }

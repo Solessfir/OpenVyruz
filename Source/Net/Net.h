@@ -50,11 +50,12 @@ public:
     bool Host(uint16_t Port);
     // Starts connecting to a host; the Connected event says when it is done.
     bool Connect(std::string_view Address, uint16_t Port);
-    bool IsHost() const;
     // Every event since the last call, without waiting.
     std::vector<FEvent> Poll();
     void Send(uint32_t Peer, std::span<const uint8_t> Bytes, EChannel Channel);
     void SendToAll(std::span<const uint8_t> Bytes, EChannel Channel);
+    // Flushes queued packets to the socket right away rather than waiting for the next Poll.
+    void Flush();
     // Disconnects one peer once its queued packets have gone out.
     void Disconnect(uint32_t Peer);
     // Sends what is queued and closes every connection.
@@ -91,7 +92,7 @@ private:
 class FReader
 {
 public:
-    explicit FReader(std::span<const uint8_t> Bytes) : Bytes(Bytes) {}
+    explicit FReader(const std::span<const uint8_t> InBytes) : Bytes(InBytes) {}
 
     // A read past the end gives a zero value and leaves the reader failed.
     template <typename T>
@@ -110,7 +111,22 @@ public:
         return Value;
     }
 
+    // Reads a bounded list count and marks the reader failed if it exceeds MaxCount or the remaining payload cannot hold that many elements.
+    uint32_t GetCount(const uint32_t MaxCount, const size_t MinElementBytes = 1)
+    {
+        const uint32_t Count = Get<uint32_t>();
+        if (bFailed || Count > MaxCount || (MinElementBytes > 0 && size_t(Count) > Remaining() / MinElementBytes))
+        {
+            bFailed = true;
+            return 0;
+        }
+
+        return Count;
+    }
+
     std::string GetString(uint32_t MaxBytes = MaxStringBytes);
+    size_t Remaining() const { return Bytes.size() - At; }
+    void Fail() { bFailed = true; }
     bool IsGood() const { return !bFailed; }
     bool AtEnd() const { return At == Bytes.size(); }
 
@@ -139,6 +155,8 @@ public:
 
     // A host: answers with Name.
     bool Answer(std::string_view Name);
+    // A host: silences LAN answers while the game is full.
+    void SetMuted(const bool bInMuted) { bMuted = bInMuted; }
     // A searcher: asks the LAN once a second.
     bool Search();
     // Answers the questions, or asks and collects the answers.
@@ -148,13 +166,16 @@ public:
 private:
     void Close();
 
-    std::intptr_t Socket = -1;
+    static constexpr std::intptr_t InvalidSocket = -1;
+    std::intptr_t Socket = InvalidSocket;
     bool bAnswering = false;
+    bool bMuted = false;
     bool bAcquired = false;
     std::string Name;
     uint32_t AskedAt = 0;
     bool bAsked = false;
     std::vector<FFoundGame> Found;
+    std::vector<uint32_t> FoundAt;
 };
 
 // "address" or "address:port", with the default port.
