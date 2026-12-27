@@ -743,10 +743,12 @@ void FRenderer::DestroySwapchainResources()
     {
         vkDestroyImageView(Device, View, nullptr);
     }
+
     for (const VkSemaphore Semaphore : RenderFinished)
     {
         vkDestroySemaphore(Device, Semaphore, nullptr);
     }
+
     SwapchainViews.clear();
     RenderFinished.clear();
     DestroyStencil();
@@ -956,6 +958,7 @@ bool FRenderer::CreateSwapchain()
     {
         CreatePipeline();
     }
+
     return true;
 }
 
@@ -1558,6 +1561,7 @@ void FRenderer::DrawSprite(const FSpriteSheet& Sheet, const size_t FrameIndexInS
     {
         return;
     }
+
     const VkCommandBuffer Cmd = Frames[FrameIndex].CommandBuffer;
     const FSpriteFrame& Frame = Sheet.Frames[FrameIndexInSheet];
     // DrawGobFrame at 00466f40 mirrors around the sprite origin, including the cropped bitmap offset.
@@ -2130,6 +2134,7 @@ void FRenderer::EndFrame()
         bSwapchainValid = false;
         return;
     }
+
     Check(PresentResult, "vkQueuePresentKHR");
 }
 
@@ -2143,6 +2148,7 @@ void FRenderer::ReleaseSpriteSheets()
         vkDestroyImage(Device, Texture.Image, nullptr);
         vkFreeMemory(Device, Texture.Memory, nullptr);
     }
+
     Textures.clear();
     GammaSheet.reset();
     Check(vkResetDescriptorPool(Device, DescriptorPool, 0), "vkResetDescriptorPool");
@@ -2189,6 +2195,7 @@ void FRenderer::Shutdown()
         vkDestroySemaphore(Device, Frame.ImageAcquired, nullptr);
         vkDestroyFence(Device, Frame.InFlight, nullptr);
     }
+
     vkDestroyCommandPool(Device, CommandPool, nullptr);
     vkDestroyDevice(Device, nullptr);
     vkDestroySurfaceKHR(Instance, Surface, nullptr);

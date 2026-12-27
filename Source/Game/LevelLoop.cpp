@@ -357,6 +357,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
         Inventory.Weight = Class.Weight;
         Inventory.ShieldUpStep = Class.ShieldUpStep;
     }
+
     if (PlayerObject)
     {
         std::expected<FMovementClass, std::string> Class = ReadMovementClass(*PlayerObject);
@@ -849,6 +850,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
     {
         Renderer.ResetGamma();
     }
+
     std::optional<int> LiftFadeStep;
     int32_t FinaleTimer = 0;
     int32_t FinaleFlashTimer = 0;
@@ -885,6 +887,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                 Values.SurpriseTimes.push_back(Surprise.Timeout);
             }
         }
+
         if (Player)
         {
             Values.Speed = Player->SpeedMagnitude;
@@ -949,6 +952,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
     {
         AnnounceLevel();
     }
+
     bool bPauseKeyDown = ActionDown(EAction::Pause);
     bool& bThrustInput = Local.bThrustInput;
     bool& bFireInput = Local.bFireInput;
@@ -1092,6 +1096,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
             ObjectFades[Body.ObjectIndex] = 0;
         }
     }
+
     constexpr int32_t DeathMilliseconds = 10000;
     std::optional<int32_t>& DeathTimer = Local.DeathTimer;
     // The inventory (session +0x20d0 bit 0x200) and help (bit 0x400) screens, which EngineRunLevel runs in place of a frame (FUN_00439b00, FUN_0043ab50).
@@ -1689,6 +1694,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
             Local.Inventory.Money = Snapshot.Money;
             Local.Inventory.Earned = Snapshot.Earned;
         }
+
         Local.Inventory.Keys.clear();
         for (const FCoopKey& Key : Snapshot.Keys)
         {
@@ -3005,6 +3011,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                         Panel->Step(PanelValues(), int32_t(StepMilliseconds), Combat ? Combat->MiscRandom : NoMiscRandom);
                         PayForMap();
                     }
+
                     LastStepMilliseconds = StepMilliseconds;
                 }
                 else
@@ -3066,6 +3073,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
             {
                 ToggleMap();
             }
+
             // A network game's pause is the host's, which any player may ask for.
             else if (Coop && !Coop->IsHost())
             {
@@ -4535,6 +4543,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                 Renderer.SetGamma({ Ramp, Ramp, Ramp });
             }
         }
+
         // EngineRunLevel with Gamma FX, while no lift takes the player and on a frame with an offset set: a living player's ramp is the user's gamma plus the offsets, which then step one toward zero,
         // and once all three are zero the ramp is the user's gamma again; Darken leaves both alone. A dead player's ramp is the offsets alone, which stay.
         else if (std::array<int32_t, 3>& Gamma = Inventory.Surprises.Gamma;

@@ -798,6 +798,7 @@ void UpdateObjectSprites(FObjectSprites& Sprites, const FLevel& Level, const std
         {
             Sprite.Frame = Sprites.Animations[Sprite.SheetIndex][size_t(Object.GafIndex - 1 + ObjectDirectionCount)].Frames.front();
         }
+
         // A wreck has lost its upper half: a tank's top or a turret's gun.
         else if (Object.bWrecked && !Sprite.bShadow && (Sprite.bTop || Object.SubType == TurretKind))
         {

@@ -19,6 +19,7 @@ std::optional<T> ReadStruct(const std::span<const uint8_t> Data, const size_t Of
     {
         return std::nullopt;
     }
+
     T Value;
     std::memcpy(&Value, Data.data() + Offset, sizeof(T));
     return Value;

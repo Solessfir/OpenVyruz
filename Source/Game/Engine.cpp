@@ -5460,6 +5460,7 @@ void StepPlayerWeapon(FCombat& Combat, const bool bFire, FPlayerState& Player, c
         Player.Direction = Wrap(Player.Direction + 1);
         Player.Pose = Player.Pose + 2 > PlayerPoseCount ? 1 : Player.Pose + 2;
     }
+
     // WeaponFire calls WeaponHasAmmo again once a shot leaves the stock empty, so the next weapon is in hand at once.
     if (Stock && RoundsBefore >= 1.f && Stock->Count < 1.f && bSwitchWhenEmpty)
     {
@@ -6994,6 +6995,7 @@ void StepProjectiles(FCombat& Combat, const uint32_t StepMilliseconds, const FTe
                     }
                 }
             }
+
             if (Target)
             {
                 constexpr double ImpactPush = 40.;
