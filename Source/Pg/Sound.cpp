@@ -344,6 +344,7 @@ struct Sound::FMixer::FReverb
         size_t Index = 0;
         float Store = 0.f;
     };
+
     struct FAllPass
     {
         std::vector<float> Buffer;

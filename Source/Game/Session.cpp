@@ -163,6 +163,7 @@ void WriteAttribute(std::string& Out, const FLevelPropertyBlock& Block, const FL
             return ToLowerCopy(Class.Kind) == "add" && ToLowerCopy(Class.Name) == "ammo" && Class.Find("Name") == Block.Find("Name") && Integer(Class.Find("Count")) == Value("Count") &&
                 Integer(Class.Find("Max")) == Value("Max");
         });
+
         if (!bClassHas)
         {
             Out += std::format("\tADD Ammo [\n\t\tName\t= {}\n\t\tCount\t= {}\n\t\tMax\t= {}\n\t]\n", Block.Find("Name"), Value("Count"), Value("Max"));
@@ -459,6 +460,7 @@ std::string FormatSessionObjects(const FLevel& Level, const std::span<const FObj
             .bActor = Player.State != nullptr,
             .TurnTimeout = Player.TurnTimeout,
         });
+
         for (const FLevelPropertyBlock& Block : Object.Properties.Children)
         {
             if (ToLowerCopy(Block.Kind) != "add" || ToLowerCopy(Block.Name) != "ammo")
@@ -474,6 +476,7 @@ std::string FormatSessionObjects(const FLevel& Level, const std::span<const FObj
                 .Name = "Ammo",
                 .Fields = { { "Name", Stock.Name }, { "Count", std::to_string(int(Stock.Count)) }, { "Max", std::to_string(int(Stock.Max)) } },
             };
+
             WriteAttribute(Out, Ammo, Class, nullptr, std::nullopt);
         }
 
@@ -598,6 +601,7 @@ std::optional<FSession> ParseLastText(const std::string_view Text)
         MoneyLine,
         LineCount,
     };
+
     if (Lines.size() < LineCount || !Lines[HeaderLine].starts_with('#'))
     {
         return std::nullopt;
@@ -819,6 +823,7 @@ std::expected<std::string, std::string> VerifySessions(FResourceArchive& Archive
                 Template->second.SubType == "item" && ParseLevelFloat(Class.second.Find("Indestructible")).value_or(0.f) != 0.f &&
                 std::ranges::none_of(Level->Objects, [&](const FLevelObject& Object) { return ObjectName(Object.Properties) == Class.second.Find("Name"); });
         });
+
         if (!Created || PlayerObject == Level->Objects.end())
         {
             continue;
@@ -869,6 +874,7 @@ std::expected<std::string, std::string> VerifySessions(FResourceArchive& Archive
                 const FLevelObject& Object = Level->Objects[Body.ObjectIndex];
                 return !Object.bRemoved && ParseLevelFloat(Object.Properties.Find("Two-pieces")).value_or(0.f) != 0.f;
             });
+
             Wreck != Bodies.end())
         {
             Level->Objects[Wreck->ObjectIndex].bWrecked = true;
@@ -900,6 +906,7 @@ std::expected<std::string, std::string> VerifySessions(FResourceArchive& Archive
             .State = &PlayerState,
             .TurnTimeout = PlayerClass ? PlayerClass->TurnTimeout + SlowerTurn : 0,
         };
+
         const std::string Text = FormatSessionObjects(*Level, Bodies, *Doors, Player, DifficultyLevel);
 
         // Loaded back, the level and the player write the same session.
@@ -947,6 +954,7 @@ std::expected<std::string, std::string> VerifySessions(FResourceArchive& Archive
             .State = &ReadState,
             .TurnTimeout = ReadClass ? ReadClass->TurnTimeout : 0,
         };
+
         // A loaded level lists each cell's objects the other way round, so the blocks are compared in any order.
         const auto Blocks = [](const std::string_view Session)
         {

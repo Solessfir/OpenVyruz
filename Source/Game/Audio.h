@@ -96,6 +96,7 @@ struct FVoiceLine
     uint32_t Duration = 0;
     uint32_t Hold = 0;
 };
+
 // The port's co-op: while Lines is set, QueueVoice adds to it instead, for another player's lines that its own machine says; none says them here. Returns the routing it replaced.
 std::vector<FVoiceLine>* RouteVoices(std::vector<FVoiceLine>* Lines);
 // VoiceQueueClear (00411170): drops every queued line.
@@ -231,6 +232,7 @@ private:
         uint64_t End = 0;
         bool bStarted = false;
     };
+
     // DAT_00523598 and DAT_005235a0: the queue and the time the voice channel stays taken.
     std::vector<FQueuedVoice> Voices;
     uint64_t VoiceBusyUntil = 0;

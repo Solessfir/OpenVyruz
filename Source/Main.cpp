@@ -181,6 +181,7 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
         { "--skip-intro", &bSkipIntro },
         { "--windowed", &bWindowed },
     } };
+
     for (size_t Index = 0; Index < Arguments.size(); ++Index)
     {
         const std::string& Argument = Arguments[Index];

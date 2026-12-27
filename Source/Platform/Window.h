@@ -26,6 +26,7 @@ struct FWindowedPlace
     int Width = int(ScreenWidth) * 2;
     int Height = int(ScreenHeight) * 2;
 };
+
 extern FWindowedPlace WindowedPlace;
 
 // A network game never stands still for a window out of focus, since the other players go on.

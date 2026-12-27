@@ -140,6 +140,7 @@ constexpr std::array<std::string_view, 7> MouseNames{
     "MOUSE CENTER BUTTON",
     "MOUSE EXTRA BUTTON",
 };
+
 constexpr uint32_t FirstMouseButton = 3;
 constexpr std::array MouseButtons{ GLFW_MOUSE_BUTTON_LEFT, GLFW_MOUSE_BUTTON_RIGHT, GLFW_MOUSE_BUTTON_MIDDLE, GLFW_MOUSE_BUTTON_4 };
 // The Z axis is the wheel turning either way, as the original reads it.

@@ -118,11 +118,13 @@ void TransitionStencil(const VkCommandBuffer Cmd, const VkImage Image, const VkF
         .image = Image,
         .subresourceRange = { VkImageAspectFlags(VK_IMAGE_ASPECT_STENCIL_BIT | (HasDepth(Format) ? VK_IMAGE_ASPECT_DEPTH_BIT : 0)), 0, 1, 0, 1 },
     };
+
     const VkDependencyInfo Dependency{
         .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
         .imageMemoryBarrierCount = 1,
         .pImageMemoryBarriers = &Barrier,
     };
+
     vkCmdPipelineBarrier2(Cmd, &Dependency);
 }
 
@@ -140,11 +142,13 @@ void TransitionImage(const VkCommandBuffer Cmd, const VkImage Image, const VkIma
         .image = Image,
         .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
     };
+
     const VkDependencyInfo Dependency{
         .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
         .imageMemoryBarrierCount = 1,
         .pImageMemoryBarriers = &Barrier,
     };
+
     vkCmdPipelineBarrier2(Cmd, &Dependency);
 }
 }
@@ -219,6 +223,7 @@ void FRenderer::LoadPipelineCache()
         .initialDataSize = Data.size(),
         .pInitialData = Data.empty() ? nullptr : Data.data(),
     };
+
     if (vkCreatePipelineCache(Device, &CacheInfo, nullptr, &PipelineCache) != VK_SUCCESS)
     {
         // Retry with an empty cache so a corrupt cache file is replaced on the next save.
@@ -300,6 +305,7 @@ void FRenderer::CreateInstance()
         .pApplicationName = "Vyruz",
         .apiVersion = VK_API_VERSION_1_3,
     };
+
     const VkInstanceCreateInfo CreateInfo{
         .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
         .pApplicationInfo = &AppInfo,
@@ -308,6 +314,7 @@ void FRenderer::CreateInstance()
         .enabledExtensionCount = GlfwExtensionCount,
         .ppEnabledExtensionNames = GlfwExtensions,
     };
+
     Check(vkCreateInstance(&CreateInfo, nullptr, &Instance), "vkCreateInstance");
 }
 
@@ -346,6 +353,7 @@ void FRenderer::CreateDevice()
         {
             return std::strcmp(Ext.extensionName, VK_KHR_SWAPCHAIN_EXTENSION_NAME) == 0;
         });
+
         if (!bHasSwapchain)
         {
             continue;
@@ -392,11 +400,13 @@ void FRenderer::CreateDevice()
         .queueCount = 1,
         .pQueuePriorities = &Priority,
     };
+
     // Slang's SPIR-V declares draw parameters for the vertex index and demotes a discard to a helper invocation.
     VkPhysicalDeviceVulkan11Features Features11{
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES,
         .shaderDrawParameters = VK_TRUE,
     };
+
     VkPhysicalDeviceVulkan13Features Features13{
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES,
         .pNext = &Features11,
@@ -404,6 +414,7 @@ void FRenderer::CreateDevice()
         .synchronization2 = VK_TRUE,
         .dynamicRendering = VK_TRUE,
     };
+
     const char* const Extensions[] = { VK_KHR_SWAPCHAIN_EXTENSION_NAME };
     const VkDeviceCreateInfo CreateInfo{
         .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
@@ -413,6 +424,7 @@ void FRenderer::CreateDevice()
         .enabledExtensionCount = 1,
         .ppEnabledExtensionNames = Extensions,
     };
+
     Check(vkCreateDevice(PhysicalDevice, &CreateInfo, nullptr, &Device), "vkCreateDevice");
     vkGetDeviceQueue(Device, QueueFamily, 0, &Queue);
 
@@ -421,6 +433,7 @@ void FRenderer::CreateDevice()
         .flags = VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT,
         .queueFamilyIndex = QueueFamily,
     };
+
     Check(vkCreateCommandPool(Device, &PoolInfo, nullptr, &CommandPool), "vkCreateCommandPool");
 
     for (FFrame& Frame : Frames)
@@ -431,6 +444,7 @@ void FRenderer::CreateDevice()
             .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
             .commandBufferCount = 1,
         };
+
         Check(vkAllocateCommandBuffers(Device, &AllocInfo, &Frame.CommandBuffer), "vkAllocateCommandBuffers");
 
         const VkSemaphoreCreateInfo SemaphoreInfo{ .sType = VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
@@ -450,6 +464,7 @@ void FRenderer::CreateDevice()
         .addressModeV = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
         .addressModeW = VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
     };
+
     Check(vkCreateSampler(Device, &SamplerInfo, nullptr, &Sampler), "vkCreateSampler");
 
     const VkDescriptorSetLayoutBinding Binding{
@@ -459,11 +474,13 @@ void FRenderer::CreateDevice()
         .stageFlags = VK_SHADER_STAGE_FRAGMENT_BIT,
         .pImmutableSamplers = &Sampler,
     };
+
     const VkDescriptorSetLayoutCreateInfo SetLayoutInfo{
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
         .bindingCount = 1,
         .pBindings = &Binding,
     };
+
     Check(vkCreateDescriptorSetLayout(Device, &SetLayoutInfo, nullptr, &DescriptorSetLayout), "vkCreateDescriptorSetLayout");
 
     const VkDescriptorPoolSize PoolSize{ VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, MaxTextures };
@@ -473,6 +490,7 @@ void FRenderer::CreateDevice()
         .poolSizeCount = 1,
         .pPoolSizes = &PoolSize,
     };
+
     Check(vkCreateDescriptorPool(Device, &DescriptorPoolInfo, nullptr, &DescriptorPool), "vkCreateDescriptorPool");
 
     const VkPushConstantRange PushRange{ VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(FSpritePush) };
@@ -483,6 +501,7 @@ void FRenderer::CreateDevice()
         .pushConstantRangeCount = 1,
         .pPushConstantRanges = &PushRange,
     };
+
     Check(vkCreatePipelineLayout(Device, &PipelineLayoutInfo, nullptr, &PipelineLayout), "vkCreatePipelineLayout");
 
     // The blur has a sampler of its own: the NVIDIA driver 32.0.16.1742 crashed at startup with one immutable sampler in both set layouts.
@@ -494,6 +513,7 @@ void FRenderer::CreateDevice()
         .bindingCount = 1,
         .pBindings = &BlurBinding,
     };
+
     Check(vkCreateDescriptorSetLayout(Device, &BlurSetInfo, nullptr, &BlurSetLayout), "vkCreateDescriptorSetLayout");
     // The chain's levels and the view's full-size copy.
     constexpr uint32_t BlurTargetCount = BlurLevelCount + 1;
@@ -504,6 +524,7 @@ void FRenderer::CreateDevice()
         .poolSizeCount = 1,
         .pPoolSizes = &BlurPoolSize,
     };
+
     Check(vkCreateDescriptorPool(Device, &BlurPoolInfo, nullptr, &BlurPool), "vkCreateDescriptorPool");
     const VkPushConstantRange BlurPushRange{ VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(FBlurPush) };
     const VkPipelineLayoutCreateInfo BlurLayoutInfo{
@@ -513,6 +534,7 @@ void FRenderer::CreateDevice()
         .pushConstantRangeCount = 1,
         .pPushConstantRanges = &BlurPushRange,
     };
+
     Check(vkCreatePipelineLayout(Device, &BlurLayoutInfo, nullptr, &BlurLayout), "vkCreatePipelineLayout");
 
     // The smallest stencil the device can draw to.
@@ -542,11 +564,13 @@ void FRenderer::CreatePipeline()
         .codeSize = sizeof(SpriteVert),
         .pCode = SpriteVert,
     };
+
     const VkShaderModuleCreateInfo FragmentInfo{
         .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
         .codeSize = sizeof(SpriteFrag),
         .pCode = SpriteFrag,
     };
+
     Check(vkCreateShaderModule(Device, &VertexInfo, nullptr, &VertexModule), "vkCreateShaderModule");
     Check(vkCreateShaderModule(Device, &FragmentInfo, nullptr, &FragmentModule), "vkCreateShaderModule");
 
@@ -555,34 +579,41 @@ void FRenderer::CreatePipeline()
         { .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_VERTEX_BIT, .module = VertexModule, .pName = "main" },
         { .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_FRAGMENT_BIT, .module = FragmentModule, .pName = "main" },
     };
+
     const VkPipelineVertexInputStateCreateInfo VertexInput{ .sType = VK_STRUCTURE_TYPE_PIPELINE_VERTEX_INPUT_STATE_CREATE_INFO };
     const VkPipelineInputAssemblyStateCreateInfo InputAssembly{
         .sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
         .topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_STRIP,
     };
+
     const VkPipelineViewportStateCreateInfo ViewportState{
         .sType = VK_STRUCTURE_TYPE_PIPELINE_VIEWPORT_STATE_CREATE_INFO,
         .viewportCount = 1,
         .scissorCount = 1,
     };
+
     const VkPipelineRasterizationStateCreateInfo Rasterization{
         .sType = VK_STRUCTURE_TYPE_PIPELINE_RASTERIZATION_STATE_CREATE_INFO,
         .polygonMode = VK_POLYGON_MODE_FILL,
         .cullMode = VK_CULL_MODE_NONE,
         .lineWidth = 1.0f,
     };
+
     const VkPipelineMultisampleStateCreateInfo Multisample{
         .sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
         .rasterizationSamples = VK_SAMPLE_COUNT_1_BIT,
     };
+
     VkPipelineColorBlendAttachmentState BlendAttachment{
         .colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT,
     };
+
     const VkPipelineColorBlendStateCreateInfo ColorBlend{
         .sType = VK_STRUCTURE_TYPE_PIPELINE_COLOR_BLEND_STATE_CREATE_INFO,
         .attachmentCount = 1,
         .pAttachments = &BlendAttachment,
     };
+
     // Draws into the view set the stencil's test and operation per draw (EStencilMode); the blur's own chain has no stencil.
     const VkDynamicState DynamicStates[] = { VK_DYNAMIC_STATE_VIEWPORT, VK_DYNAMIC_STATE_SCISSOR, VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE, VK_DYNAMIC_STATE_STENCIL_OP,
         VK_DYNAMIC_STATE_STENCIL_REFERENCE };
@@ -593,11 +624,13 @@ void FRenderer::CreatePipeline()
         .dynamicStateCount = bStencil ? uint32_t(std::size(DynamicStates)) : ViewportStates,
         .pDynamicStates = DynamicStates,
     };
+
     const VkPipelineDynamicStateCreateInfo ChainDynamicState{
         .sType = VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO,
         .dynamicStateCount = ViewportStates,
         .pDynamicStates = DynamicStates,
     };
+
     constexpr uint32_t AllBits = 0xff;
     const VkStencilOpState StencilFace{ .compareMask = AllBits, .writeMask = AllBits };
     const VkPipelineDepthStencilStateCreateInfo DepthStencil{
@@ -605,17 +638,20 @@ void FRenderer::CreatePipeline()
         .front = StencilFace,
         .back = StencilFace,
     };
+
     const VkPipelineRenderingCreateInfo RenderingInfo{
         .sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO,
         .colorAttachmentCount = 1,
         .pColorAttachmentFormats = &SwapchainFormat,
         .stencilAttachmentFormat = StencilFormat,
     };
+
     const VkPipelineRenderingCreateInfo ChainRenderingInfo{
         .sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO,
         .colorAttachmentCount = 1,
         .pColorAttachmentFormats = &SwapchainFormat,
     };
+
     const VkGraphicsPipelineCreateInfo PipelineInfo{
         .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO,
         .pNext = &RenderingInfo,
@@ -631,6 +667,7 @@ void FRenderer::CreatePipeline()
         .pDynamicState = &DynamicState,
         .layout = PipelineLayout,
     };
+
     for (size_t Index = 0; Index < std::size(SpritePipelines); ++Index)
     {
         // Original hardware blend states at 00496280: mode 6 adds light, mode 8 darkens with inverse source RGB, modes 2 and 4 blend by alpha.
@@ -668,21 +705,25 @@ void FRenderer::CreatePipeline()
         .codeSize = sizeof(BlurVert),
         .pCode = BlurVert,
     };
+
     const VkShaderModuleCreateInfo BlurFragmentInfo{
         .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
         .codeSize = sizeof(BlurFrag),
         .pCode = BlurFrag,
     };
+
     Check(vkCreateShaderModule(Device, &BlurVertexInfo, nullptr, &VertexModule), "vkCreateShaderModule");
     Check(vkCreateShaderModule(Device, &BlurFragmentInfo, nullptr, &FragmentModule), "vkCreateShaderModule");
     const VkPipelineShaderStageCreateInfo BlurStages[] = {
         { .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_VERTEX_BIT, .module = VertexModule, .pName = "main" },
         { .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_FRAGMENT_BIT, .module = FragmentModule, .pName = "main" },
     };
+
     const VkPipelineInputAssemblyStateCreateInfo TriangleList{
         .sType = VK_STRUCTURE_TYPE_PIPELINE_INPUT_ASSEMBLY_STATE_CREATE_INFO,
         .topology = VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST,
     };
+
     BlendAttachment.blendEnable = VK_FALSE;
     VkGraphicsPipelineCreateInfo BlurInfo = PipelineInfo;
     BlurInfo.pStages = BlurStages;
@@ -698,6 +739,7 @@ void FRenderer::CreatePipeline()
         .dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE,
         .colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT,
     };
+
     Check(vkCreateGraphicsPipelines(Device, PipelineCache, 1, &BlurInfo, nullptr, &BloomPipeline), "vkCreateGraphicsPipelines");
     BlendAttachment.blendEnable = VK_FALSE;
     BlendAttachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
@@ -715,17 +757,20 @@ void FRenderer::CreatePipeline()
         .codeSize = sizeof(AberrationVert),
         .pCode = AberrationVert,
     };
+
     const VkShaderModuleCreateInfo AberrationFragmentInfo{
         .sType = VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO,
         .codeSize = sizeof(AberrationFrag),
         .pCode = AberrationFrag,
     };
+
     Check(vkCreateShaderModule(Device, &AberrationVertexInfo, nullptr, &VertexModule), "vkCreateShaderModule");
     Check(vkCreateShaderModule(Device, &AberrationFragmentInfo, nullptr, &FragmentModule), "vkCreateShaderModule");
     const VkPipelineShaderStageCreateInfo AberrationStages[] = {
         { .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_VERTEX_BIT, .module = VertexModule, .pName = "main" },
         { .sType = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO, .stage = VK_SHADER_STAGE_FRAGMENT_BIT, .module = FragmentModule, .pName = "main" },
     };
+
     VkGraphicsPipelineCreateInfo AberrationInfo = PipelineInfo;
     AberrationInfo.pStages = AberrationStages;
     AberrationInfo.pInputAssemblyState = &TriangleList;
@@ -784,6 +829,7 @@ void FRenderer::CreateStencil()
         .usage = VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT,
         .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
     };
+
     Check(vkCreateImage(Device, &ImageInfo, nullptr, &StencilImage), "vkCreateImage");
     VkMemoryRequirements Requirements;
     vkGetImageMemoryRequirements(Device, StencilImage, &Requirements);
@@ -792,6 +838,7 @@ void FRenderer::CreateStencil()
         .allocationSize = Requirements.size,
         .memoryTypeIndex = FindMemoryType(Requirements.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT),
     };
+
     Check(vkAllocateMemory(Device, &Alloc, nullptr, &StencilMemory), "vkAllocateMemory");
     vkBindImageMemory(Device, StencilImage, StencilMemory, 0);
     const VkImageViewCreateInfo ViewInfo{
@@ -801,6 +848,7 @@ void FRenderer::CreateStencil()
         .format = StencilFormat,
         .subresourceRange = { VkImageAspectFlags(VK_IMAGE_ASPECT_STENCIL_BIT | (HasDepth(StencilFormat) ? VK_IMAGE_ASPECT_DEPTH_BIT : 0)), 0, 1, 0, 1 },
     };
+
     Check(vkCreateImageView(Device, &ViewInfo, nullptr, &StencilView), "vkCreateImageView");
 }
 
@@ -913,6 +961,7 @@ bool FRenderer::CreateSwapchain()
         .clipped = VK_TRUE,
         .oldSwapchain = OldSwapchain,
     };
+
     Check(vkCreateSwapchainKHR(Device, &CreateInfo, nullptr, &Swapchain), "vkCreateSwapchainKHR");
 
     DestroySwapchainResources();
@@ -943,6 +992,7 @@ bool FRenderer::CreateSwapchain()
             .format = SwapchainFormat,
             .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
         };
+
         VkImageView View;
         Check(vkCreateImageView(Device, &ViewInfo, nullptr, &View), "vkCreateImageView");
         SwapchainViews.push_back(View);
@@ -989,11 +1039,13 @@ void FRenderer::BeginUploadBatch()
         .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
         .commandBufferCount = 1,
     };
+
     Check(vkAllocateCommandBuffers(Device, &CmdAlloc, &UploadBatchCmd), "vkAllocateCommandBuffers");
     const VkCommandBufferBeginInfo BeginInfo{
         .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
         .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT,
     };
+
     vkBeginCommandBuffer(UploadBatchCmd, &BeginInfo);
 }
 
@@ -1012,6 +1064,7 @@ void FRenderer::EndUploadBatch()
             .commandBufferCount = 1,
             .pCommandBuffers = &UploadBatchCmd,
         };
+
         Check(vkQueueSubmit(Queue, 1, &SubmitInfo, VK_NULL_HANDLE), "vkQueueSubmit");
         vkQueueWaitIdle(Queue);
         for (const FStagingSlab& Slab : BatchSlabs)
@@ -1061,6 +1114,7 @@ void FRenderer::UploadTexture(const VkImage Image, const uint32_t Width, const u
                 .size = Slab.Size,
                 .usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
             };
+
             Check(vkCreateBuffer(Device, &BufferInfo, nullptr, &Slab.Buffer), "vkCreateBuffer");
             VkMemoryRequirements BufferRequirements;
             vkGetBufferMemoryRequirements(Device, Slab.Buffer, &BufferRequirements);
@@ -1069,6 +1123,7 @@ void FRenderer::UploadTexture(const VkImage Image, const uint32_t Width, const u
                 .allocationSize = BufferRequirements.size,
                 .memoryTypeIndex = FindMemoryType(BufferRequirements.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT),
             };
+
             Check(vkAllocateMemory(Device, &BufferAlloc, nullptr, &Slab.Memory), "vkAllocateMemory");
             vkBindBufferMemory(Device, Slab.Buffer, Slab.Memory, 0);
             void* Mapped = nullptr;
@@ -1089,6 +1144,7 @@ void FRenderer::UploadTexture(const VkImage Image, const uint32_t Width, const u
             .size = ByteSize,
             .usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
         };
+
         Check(vkCreateBuffer(Device, &BufferInfo, nullptr, &Staging), "vkCreateBuffer");
         VkMemoryRequirements BufferRequirements;
         vkGetBufferMemoryRequirements(Device, Staging, &BufferRequirements);
@@ -1097,6 +1153,7 @@ void FRenderer::UploadTexture(const VkImage Image, const uint32_t Width, const u
             .allocationSize = BufferRequirements.size,
             .memoryTypeIndex = FindMemoryType(BufferRequirements.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT),
         };
+
         Check(vkAllocateMemory(Device, &BufferAlloc, nullptr, &OneOffMemory), "vkAllocateMemory");
         vkBindBufferMemory(Device, Staging, OneOffMemory, 0);
         void* Mapped = nullptr;
@@ -1114,11 +1171,13 @@ void FRenderer::UploadTexture(const VkImage Image, const uint32_t Width, const u
             .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
             .commandBufferCount = 1,
         };
+
         Check(vkAllocateCommandBuffers(Device, &CmdAlloc, &Cmd), "vkAllocateCommandBuffers");
         const VkCommandBufferBeginInfo BeginInfo{
             .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
             .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT,
         };
+
         vkBeginCommandBuffer(Cmd, &BeginInfo);
     }
 
@@ -1130,6 +1189,7 @@ void FRenderer::UploadTexture(const VkImage Image, const uint32_t Width, const u
         .imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
         .imageExtent = { Width, Height, 1 },
     };
+
     vkCmdCopyBufferToImage(Cmd, Staging, Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &Region);
     TransitionImage(Cmd, Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
         VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
@@ -1145,6 +1205,7 @@ void FRenderer::UploadTexture(const VkImage Image, const uint32_t Width, const u
         .commandBufferCount = 1,
         .pCommandBuffers = &Cmd,
     };
+
     Check(vkQueueSubmit(Queue, 1, &SubmitInfo, VK_NULL_HANDLE), "vkQueueSubmit");
     vkQueueWaitIdle(Queue);
     vkFreeCommandBuffers(Device, CommandPool, 1, &Cmd);
@@ -1178,6 +1239,7 @@ uint32_t FRenderer::CreateTexture(const uint32_t Width, const uint32_t Height, c
         .usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
         .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
     };
+
     Check(vkCreateImage(Device, &ImageInfo, nullptr, &Texture.Image), "vkCreateImage");
 
     VkMemoryRequirements ImageRequirements;
@@ -1187,6 +1249,7 @@ uint32_t FRenderer::CreateTexture(const uint32_t Width, const uint32_t Height, c
         .allocationSize = ImageRequirements.size,
         .memoryTypeIndex = FindMemoryType(ImageRequirements.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT),
     };
+
     Check(vkAllocateMemory(Device, &ImageAlloc, nullptr, &Texture.Memory), "vkAllocateMemory");
     vkBindImageMemory(Device, Texture.Image, Texture.Memory, 0);
 
@@ -1201,6 +1264,7 @@ uint32_t FRenderer::CreateTexture(const uint32_t Width, const uint32_t Height, c
         .format = VK_FORMAT_R8G8B8A8_UNORM,
         .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
     };
+
     Check(vkCreateImageView(Device, &ViewInfo, nullptr, &Texture.View), "vkCreateImageView");
 
     const VkDescriptorSetAllocateInfo SetAlloc{
@@ -1209,11 +1273,13 @@ uint32_t FRenderer::CreateTexture(const uint32_t Width, const uint32_t Height, c
         .descriptorSetCount = 1,
         .pSetLayouts = &DescriptorSetLayout,
     };
+
     Check(vkAllocateDescriptorSets(Device, &SetAlloc, &Texture.DescriptorSet), "vkAllocateDescriptorSets");
     const VkDescriptorImageInfo DescriptorImage{
         .imageView = Texture.View,
         .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
     };
+
     const VkWriteDescriptorSet Write{
         .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
         .dstSet = Texture.DescriptorSet,
@@ -1221,6 +1287,7 @@ uint32_t FRenderer::CreateTexture(const uint32_t Width, const uint32_t Height, c
         .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
         .pImageInfo = &DescriptorImage,
     };
+
     vkUpdateDescriptorSets(Device, 1, &Write, 0, nullptr);
 
     Textures.push_back(Texture);
@@ -1247,6 +1314,7 @@ FPackedSheet FRenderer::PackSpriteSheet(const std::span<const Gaf::FFrame> Frame
         uint32_t X;
         uint32_t Y;
     };
+
     std::vector<FPlacement> Placements;
     Placements.reserve(Frames.size());
     uint32_t CursorX = 0;
@@ -1462,6 +1530,7 @@ bool FRenderer::BeginFrame(const float Width)
         .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
         .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT,
     };
+
     Check(vkBeginCommandBuffer(Cmd, &BeginInfo), "vkBeginCommandBuffer");
     TransitionImage(Cmd, SwapchainImages[ImageIndex], VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
         VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_NONE, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
@@ -1493,11 +1562,13 @@ void FRenderer::BeginRendering(const VkAttachmentLoadOp LoadOp)
             .image = StencilImage,
             .subresourceRange = { VkImageAspectFlags(VK_IMAGE_ASPECT_STENCIL_BIT | (HasDepth(StencilFormat) ? VK_IMAGE_ASPECT_DEPTH_BIT : 0)), 0, 1, 0, 1 },
         };
+
         const VkDependencyInfo Dependency{
             .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
             .imageMemoryBarrierCount = 1,
             .pImageMemoryBarriers = &StencilBarrier,
         };
+
         vkCmdPipelineBarrier2(Cmd, &Dependency);
     }
 
@@ -1509,6 +1580,7 @@ void FRenderer::BeginRendering(const VkAttachmentLoadOp LoadOp)
         .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
         .clearValue = { .color = { { 0.f, 0.f, 0.f, 0.f } } },
     };
+
     // The stencil starts each frame clear and carries over when the rendering resumes.
     const VkRenderingAttachmentInfo StencilAttachment{
         .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
@@ -1518,6 +1590,7 @@ void FRenderer::BeginRendering(const VkAttachmentLoadOp LoadOp)
         .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
         .clearValue = { .depthStencil = { .depth = 1.f, .stencil = 0 } },
     };
+
     const VkRenderingInfo RenderingInfo{
         .sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
         .renderArea = { { 0, 0 }, SwapchainExtent },
@@ -1526,6 +1599,7 @@ void FRenderer::BeginRendering(const VkAttachmentLoadOp LoadOp)
         .pColorAttachments = &ColorAttachment,
         .pStencilAttachment = StencilView != VK_NULL_HANDLE ? &StencilAttachment : nullptr,
     };
+
     vkCmdBeginRendering(Cmd, &RenderingInfo);
     ApplyStencilMode();
 
@@ -1541,10 +1615,12 @@ void FRenderer::BeginRendering(const VkAttachmentLoadOp LoadOp)
         .minDepth = 0.0f,
         .maxDepth = 1.0f,
     };
+
     const VkRect2D Scissor{
         { static_cast<int32_t>(Viewport.x), static_cast<int32_t>(Viewport.y) },
         { static_cast<uint32_t>(ScaledWidth), static_cast<uint32_t>(ScaledHeight) },
     };
+
     vkCmdSetViewport(Cmd, 0, 1, &Viewport);
     vkCmdSetScissor(Cmd, 0, 1, &Scissor);
 }
@@ -1592,6 +1668,7 @@ void FRenderer::DrawSprite(const FSpriteSheet& Sheet, const size_t FrameIndexInS
         .UvRect = { bMirrorX ? U1 : Frame.U0, bMirrorY ? Frame.V1 : Frame.V0, bMirrorX ? Frame.U0 : U1, bMirrorY ? Frame.V0 : Frame.V1 },
         .ScreenSize = { ViewWidth, ScreenHeight },
     };
+
     UnpackColor(Diffuse, Push.Diffuse, Alpha);
     UnpackColor(Specular, Push.Specular);
     if (RotationDegrees != 0.f)
@@ -1745,6 +1822,7 @@ void FRenderer::CreateBlurTargets(const VkExtent2D View)
             .usage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
             .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
         };
+
         Check(vkCreateImage(Device, &ImageInfo, nullptr, &Level.Image), "vkCreateImage");
         VkMemoryRequirements Requirements;
         vkGetImageMemoryRequirements(Device, Level.Image, &Requirements);
@@ -1753,6 +1831,7 @@ void FRenderer::CreateBlurTargets(const VkExtent2D View)
             .allocationSize = Requirements.size,
             .memoryTypeIndex = FindMemoryType(Requirements.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT),
         };
+
         Check(vkAllocateMemory(Device, &Alloc, nullptr, &Level.Memory), "vkAllocateMemory");
         vkBindImageMemory(Device, Level.Image, Level.Memory, 0);
         const VkImageViewCreateInfo ViewInfo{
@@ -1762,6 +1841,7 @@ void FRenderer::CreateBlurTargets(const VkExtent2D View)
             .format = SwapchainFormat,
             .subresourceRange = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1 },
         };
+
         Check(vkCreateImageView(Device, &ViewInfo, nullptr, &Level.View), "vkCreateImageView");
         const VkDescriptorSetAllocateInfo SetAlloc{
             .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
@@ -1769,11 +1849,13 @@ void FRenderer::CreateBlurTargets(const VkExtent2D View)
             .descriptorSetCount = 1,
             .pSetLayouts = &BlurSetLayout,
         };
+
         Check(vkAllocateDescriptorSets(Device, &SetAlloc, &Level.DescriptorSet), "vkAllocateDescriptorSets");
         const VkDescriptorImageInfo DescriptorImage{
             .imageView = Level.View,
             .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
         };
+
         const VkWriteDescriptorSet Write{
             .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
             .dstSet = Level.DescriptorSet,
@@ -1781,6 +1863,7 @@ void FRenderer::CreateBlurTargets(const VkExtent2D View)
             .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
             .pImageInfo = &DescriptorImage,
         };
+
         vkUpdateDescriptorSets(Device, 1, &Write, 0, nullptr);
         return Level;
     };
@@ -1820,6 +1903,7 @@ void FRenderer::DrawBlurPass(const FTexture& From, const bool bUp, const uint32_
         .Up = bUp ? 1.f : 0.f,
         .Extract = bExtract ? 1.f : 0.f,
     };
+
     UnpackColor(Tint, Push.Tint);
     vkCmdBindPipeline(Cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, Pipeline);
     vkCmdBindDescriptorSets(Cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, BlurLayout, 0, 1, &From.DescriptorSet, 0, nullptr);
@@ -1881,6 +1965,7 @@ void FRenderer::Aberrate(const float Strength, const float Desaturate, const flo
         .dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
         .extent = { std::min(Placed.Size.width, SwapchainExtent.width - uint32_t(Placed.Left)), std::min(Placed.Size.height, SwapchainExtent.height - uint32_t(Placed.Top)), 1 },
     };
+
     vkCmdCopyImage(Cmd, Image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, ViewCopy.Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &Copy);
     TransitionImage(Cmd, ViewCopy.Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_2_COPY_BIT,
         VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
@@ -1894,6 +1979,7 @@ void FRenderer::Aberrate(const float Strength, const float Desaturate, const flo
         .Desaturate = std::clamp(Desaturate, 0.f, 1.f),
         .Brightness = std::clamp(Brightness, 0.f, 1.f),
     };
+
     vkCmdBindPipeline(Cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, AberrationPipeline);
     vkCmdBindDescriptorSets(Cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, BlurLayout, 0, 1, &ViewCopy.DescriptorSet, 0, nullptr);
     vkCmdPushConstants(Cmd, BlurLayout, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(Push), &Push);
@@ -1927,6 +2013,7 @@ void FRenderer::RunBlurChain(const bool bGlow)
         .dstSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
         .dstOffsets = { { 0, 0, 0 }, { int32_t(First.Width), int32_t(First.Height), 1 } },
     };
+
     vkCmdBlitImage(Cmd, Image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, First.Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &Blit, VK_FILTER_LINEAR);
     TransitionImage(Cmd, First.Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_2_BLIT_BIT,
         VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
@@ -1945,6 +2032,7 @@ void FRenderer::RunBlurChain(const bool bGlow)
             .loadOp = VK_ATTACHMENT_LOAD_OP_DONT_CARE,
             .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
         };
+
         const VkRenderingInfo Rendering{
             .sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
             .renderArea = { { 0, 0 }, { To.Width, To.Height } },
@@ -1952,6 +2040,7 @@ void FRenderer::RunBlurChain(const bool bGlow)
             .colorAttachmentCount = 1,
             .pColorAttachments = &Attachment,
         };
+
         vkCmdBeginRendering(Cmd, &Rendering);
         const VkViewport Viewport{ .width = float(To.Width), .height = float(To.Height), .maxDepth = 1.f };
         const VkRect2D Scissor{ { 0, 0 }, { To.Width, To.Height } };
@@ -2057,6 +2146,7 @@ void FRenderer::EndFrame()
             std::min(std::max(1u, uint32_t(ScreenWidth * Scale)), SwapchainExtent.width - uint32_t(OffsetX)),
             std::min(std::max(1u, uint32_t(ScreenHeight * Scale)), SwapchainExtent.height - uint32_t(OffsetY)),
         };
+
         const VkDeviceSize ByteSize = VkDeviceSize(CaptureRegion.width) * CaptureRegion.height * 4;
         const VkBufferCreateInfo BufferInfo{
             .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
@@ -2064,6 +2154,7 @@ void FRenderer::EndFrame()
             .usage = VK_BUFFER_USAGE_TRANSFER_DST_BIT,
             .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
         };
+
         Check(vkCreateBuffer(Device, &BufferInfo, nullptr, &CaptureBuffer), "vkCreateBuffer");
         VkMemoryRequirements Requirements;
         vkGetBufferMemoryRequirements(Device, CaptureBuffer, &Requirements);
@@ -2072,6 +2163,7 @@ void FRenderer::EndFrame()
             .allocationSize = Requirements.size,
             .memoryTypeIndex = FindMemoryType(Requirements.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT),
         };
+
         Check(vkAllocateMemory(Device, &Alloc, nullptr, &CaptureMemory), "vkAllocateMemory");
         vkBindBufferMemory(Device, CaptureBuffer, CaptureMemory, 0);
         TransitionImage(Cmd, Image, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
@@ -2081,6 +2173,7 @@ void FRenderer::EndFrame()
             .imageOffset = { std::max(0, OffsetX), std::max(0, OffsetY), 0 },
             .imageExtent = { CaptureRegion.width, CaptureRegion.height, 1 },
         };
+
         vkCmdCopyImageToBuffer(Cmd, Image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, CaptureBuffer, 1, &Region);
         TransitionImage(Cmd, Image, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_PIPELINE_STAGE_2_COPY_BIT,
             VK_ACCESS_2_TRANSFER_READ_BIT, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
@@ -2100,15 +2193,18 @@ void FRenderer::EndFrame()
         .semaphore = Frame.ImageAcquired,
         .stageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
     };
+
     const VkSemaphoreSubmitInfo SignalInfo{
         .sType = VK_STRUCTURE_TYPE_SEMAPHORE_SUBMIT_INFO,
         .semaphore = RenderFinished[ImageIndex],
         .stageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
     };
+
     const VkCommandBufferSubmitInfo CmdInfo{
         .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_SUBMIT_INFO,
         .commandBuffer = Cmd,
     };
+
     const VkSubmitInfo2 SubmitInfo{
         .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO_2,
         .waitSemaphoreInfoCount = 1,
@@ -2118,6 +2214,7 @@ void FRenderer::EndFrame()
         .signalSemaphoreInfoCount = 1,
         .pSignalSemaphoreInfos = &SignalInfo,
     };
+
     Check(vkQueueSubmit2(Queue, 1, &SubmitInfo, Frame.InFlight), "vkQueueSubmit2");
 
     const VkPresentInfoKHR PresentInfo{
@@ -2128,6 +2225,7 @@ void FRenderer::EndFrame()
         .pSwapchains = &Swapchain,
         .pImageIndices = &ImageIndex,
     };
+
     const VkResult PresentResult = vkQueuePresentKHR(Queue, &PresentInfo);
     FrameIndex = (FrameIndex + 1) % FramesInFlight;
     if (PresentResult == VK_ERROR_OUT_OF_DATE_KHR || PresentResult == VK_SUBOPTIMAL_KHR)

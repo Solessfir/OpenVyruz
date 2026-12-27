@@ -269,6 +269,7 @@ std::expected<FTerrainCollision, std::string> BuildTerrainCollision(const FLevel
         size_t Y = 0;
         bool bDisabled = false;
     };
+
     std::vector<FGeneratedShape> Generated;
     std::vector<size_t> CellShapes(Width * Height, NoShape);
     // GenerateTerrainShapes at 0041adb0 visits rows first, then columns.
@@ -321,6 +322,7 @@ std::expected<FTerrainCollision, std::string> BuildTerrainCollision(const FLevel
                 .PointCount = 2,
                 .bWater = Type(SampleX, SampleY, 0) == ETerrain::Water,
             };
+
             CellShapes[X * Height + Y] = Generated.size();
             Generated.push_back({ .Shape = Shape, .Marker = Marker, .X = X, .Y = Y });
         }
@@ -496,6 +498,7 @@ std::optional<FTerrainHit> QueryTerrainCollision(const FTerrainCollision& Terrai
         .Min = { .X = std::min(OldBox.Min.X, NewBox.Min.X), .Y = std::min(OldBox.Min.Y, NewBox.Min.Y) },
         .Max = { .X = std::max(OldBox.Max.X, NewBox.Max.X), .Y = std::max(OldBox.Max.Y, NewBox.Max.Y) },
     };
+
     std::optional<FTerrainHit> Result;
     // MovementCollision at 004105d0 scans the X endpoint list, then the Y list.
     for (size_t Axis = 0; Axis < 2; ++Axis)
@@ -591,6 +594,7 @@ std::expected<void, std::string> VerifyTerrainCollision()
         .Points = { FCollisionPoint{ .X = 100.f, .Y = 0.f }, FCollisionPoint{ .X = 100.f, .Y = 200.f } },
         .PointCount = 2,
     };
+
     const FCollisionCircle Old{ .Center = { .X = 50.f, .Y = 100.f }, .Radius = 20.f };
     const FCollisionCircle Touching{ .Center = { .X = 80.f, .Y = 100.f }, .Radius = 20.f };
     const FCollisionCircle Crossed{ .Center = { .X = 150.f, .Y = 100.f }, .Radius = 20.f };
@@ -620,6 +624,7 @@ std::expected<void, std::string> VerifyTerrainCollision()
             .X = (Shape.Points[0].X + Shape.Points[1].X) * 0.5f,
             .Y = (Shape.Points[0].Y + Shape.Points[1].Y) * 0.5f,
         };
+
         constexpr float Radius = 5.f;
         constexpr float ShallowOverlap = 0.25f;
         constexpr float Movement = 1.f;

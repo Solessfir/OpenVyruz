@@ -104,6 +104,7 @@ bool FCheats::* CheatFlag(const std::string_view Argument)
         { "--infinitemoney", &FCheats::bInfiniteMoney },
         { "--coopdummy", &FCheats::bCoopDummy },
     };
+
     std::string Lower(Argument);
     std::ranges::transform(Lower, Lower.begin(), [](const char Character) { return char(std::tolower(uint8_t(Character))); });
     const auto Found = std::ranges::find(Flags, std::string_view(Lower), &std::pair<std::string_view, bool FCheats::*>::first);
@@ -237,6 +238,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
         explicit FUploadBatchGuard(FRenderer& InRenderer) : Renderer(InRenderer) { Renderer.BeginUploadBatch(); }
         ~FUploadBatchGuard() { Renderer.EndUploadBatch(); }
     };
+
     FPackedSheet PackedBlocks;
     std::jthread PackBlocksThread([&] { PackedBlocks = FRenderer::PackSpriteSheet(Level->Blocks); });
     std::optional<FUploadBatchGuard> UploadBatch(std::in_place, Renderer);
@@ -338,6 +340,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
             const float Rise = std::clamp((Distance - GlowStart) / (GlowFull - GlowStart), 0.f, 1.f);
             return Rise * Rise;
         });
+
     const auto GreyLevel = [](const float Level) { return uint32_t(std::clamp(Level, 0.f, 1.f) * 255.f) * 0x010101u; };
     FMessages Messages;
     constexpr std::array<uint16_t, 4> RadarColors = { 0x7c00, 0x03e0, 0x7fe0, 0x001f };
@@ -587,6 +590,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
             .Earned = int(Inventory.Earned),
             .Money = int(Inventory.Money),
         };
+
         // A session holds the local player only; the other players' ships stay out of its objects.
         std::vector<std::pair<FLevelObject*, bool>> Others;
         for (FLevelPlayer& Each : Players)
@@ -606,6 +610,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
             .State = Player ? &*Player : nullptr,
             .TurnTimeout = PlayerClass ? PlayerClass->TurnTimeout : 0,
         };
+
         // A session keeps the hunters as a lone player meets them, since loading it toughens them again for the players then.
         std::vector<FObjectBody> Unscaled;
         if (HunterScale != 1.f)
@@ -780,6 +785,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
             .WeaponSlots = Inventory.Arms.SlotStates,
             .Clock = Combat ? Combat->Clock : 1,
         };
+
         for (const FLevelPlayer& Each : Players)
         {
             if (&Each != &Local && Each.State && !Each.DownTimer && !Each.DeathTimer)
@@ -891,6 +897,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
             .bLocked = Inventory.Arms.bLocked,
             .bSurprise = Inventory.Surprises.Active != ESurprise::None,
         };
+
         for (const FCarriedSurprise& Surprise : Inventory.Surprises.Carried)
         {
             if (Surprise.bStarted)
@@ -1132,6 +1139,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
         // v-bonus.gaf's animations 2 and 3: the arrows that show more rows above and below.
         std::array<Gaf::FAnimation, 2> Arrows;
     };
+
     std::optional<FInfoArt> InfoArt;
     const auto LoadInfoArt = [&]
     {
@@ -1214,6 +1222,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
             {
                 return Expand(uint32_t(Pixel) >> 10 & ChannelMask) | Expand(uint32_t(Pixel) >> 5 & ChannelMask) << 8 | Expand(uint32_t(Pixel) & ChannelMask) << 16 | OpaqueAlpha;
             });
+
             Renderer.UpdateVideoSheet(*BackdropSheet, Rgba);
         }
 
@@ -1457,6 +1466,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
             }
         }
     };
+
     const auto Current = std::ranges::find(DebugLevels, LevelPath);
     const size_t CurrentIndex = Current == DebugLevels.end() ? DebugLevels.size() : size_t(Current - DebugLevels.begin());
     // ReadPlayerInput through InputActionPressed (0041d4c0), the live part: the keys, the mouse's sight and the port's pad. It runs once per step of a living player.
@@ -1497,6 +1507,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
         uint32_t At = 0;
         uint32_t Span = 1;
     };
+
     std::unordered_map<size_t, FGlide> Glides;
     const auto GlideAt = [](const FGlide& Glide, const uint32_t Now)
     {
@@ -1605,6 +1616,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                 .Surprises = Each.Inventory.Surprises.Collected,
                 .Surprise = Each.Inventory.Surprises.Carried.empty() ? uint8_t(0) : uint8_t(Each.Inventory.Surprises.Carried.front().Type),
             });
+
             for (const FAmmoStock& Stock : Each.Inventory.Ammo)
             {
                 Sent.Ammo.push_back(Stock.Count);
@@ -1998,6 +2010,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                 .X = float(ActionDown(EAction::Right)) - float(ActionDown(EAction::Left)),
                 .Y = float(bBackwardKey) - float(bForwardKey),
             };
+
             const uint32_t Input = AbsoluteKeyInput(*Player, Keys);
             bTurnLeft = (Input & PlayerInputTurnLeft) != 0 && !bSideLeft;
             bTurnRight = (Input & PlayerInputTurnRight) != 0 && !bSideRight;
@@ -2017,6 +2030,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                 .X = float(Mouse.first - (TruncateLow(Player->Position.X) - int32_t(std::floor(CameraX)))),
                 .Y = float(Mouse.second - (TruncateLow(Player->Position.Y) - int32_t(std::floor(CameraY)))),
             };
+
             const EPlayerTurn Turn = TurnTowardSight(*Player, ToSight);
             bTurnLeft = Turn == EPlayerTurn::Left && !bSideLeft;
             bTurnRight = Turn == EPlayerTurn::Right && !bSideRight;
@@ -2147,6 +2161,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
             .bStrafeRight = bSideRight,
             .TurnRate = PadTurnRate,
         };
+
         // The left stick's push sets the top speed and the strafe: thrust only pushes below a tenth of Speed-max, as the low speed relies on.
         if (bPadSteers && GamepadMoveStick())
         {
@@ -2598,6 +2613,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                             float Energy = 0.f;
                             float Shield = 0.f;
                         };
+
                         std::vector<FBefore> Before;
                         for (const FLevelPlayer& Each : Players)
                         {
@@ -2859,6 +2875,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                             {
                                 return &Other != &Each && Standing(Other) && std::hypot(Other.State->Position.X - State.Position.X, Other.State->Position.Y - State.Position.Y) <= ReviveRange;
                             });
+
                             const bool bLocalNowHelping = &Local != &Each && Standing(Local) && std::hypot(Local.State->Position.X - State.Position.X, Local.State->Position.Y - State.Position.Y) <= ReviveRange;
                             if (GameAudio)
                             {
@@ -3067,6 +3084,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
 
         return std::nullopt;
     };
+
     // A network game goes on under a menu or screen, which closes when the level ends there: the host lost, a lift taken or the game over.
     const auto OverWorld = [&](const auto& Run) -> std::optional<FLevelEnd>
     {
@@ -3195,6 +3213,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                         FadeMenuBackdrop(Window, Renderer, *MenuArt, *MenuSheets, Settings.Details.bGammaFx, !End);
                     }
                 });
+
                 if (EndUnderMenu)
                 {
                     return *EndUnderMenu;
@@ -3571,6 +3590,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                         .ChannelMask = Weapon.SoundChannelMask,
                         .Priority = Weapon.SoundPriority,
                     };
+
                     GameAudio->UpdateObjectWeapon(Weapon, State->bSoundFiring, State->SoundTrack, State->bSoundTrigger && !Body.State.bInvisible, Stock->Count, Emitter);
                     State->bSoundTrigger = false;
                 }
@@ -4642,6 +4662,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                     RunInfoScreen(true, Backdrop);
                 }
             });
+
             if (EndUnderScreen)
             {
                 return *EndUnderScreen;

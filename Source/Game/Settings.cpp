@@ -50,6 +50,7 @@ FSettings LoadSettings(FResourceArchive& Archive, const std::filesystem::path& C
         bool FVideoDetails::* Field = nullptr;
         bool bInverted = false;
     };
+
     constexpr std::array DetailKeys{
         FDetailKey{ .Name = "shadow", .Field = &FVideoDetails::bShadows },
         FDetailKey{ .Name = "reactor-fx", .Field = &FVideoDetails::bReactorFx },
@@ -60,26 +61,31 @@ FSettings LoadSettings(FResourceArchive& Archive, const std::filesystem::path& C
         FDetailKey{ .Name = "low-details", .Field = &FVideoDetails::bLowDetails },
         FDetailKey{ .Name = "high-details", .Field = &FVideoDetails::bLowDetails, .bInverted = true },
     };
+
     struct FAudioSwitch
     {
         std::string_view Name;
         bool FAudioSettings::* Field = nullptr;
     };
+
     constexpr std::array AudioSwitches{
         FAudioSwitch{ .Name = "music", .Field = &FAudioSettings::bMusic },
         FAudioSwitch{ .Name = "sound-fx", .Field = &FAudioSettings::bSoundFx },
         FAudioSwitch{ .Name = "voices", .Field = &FAudioSettings::bVoices },
     };
+
     struct FAudioVolume
     {
         std::string_view Name;
         int FAudioSettings::* Field = nullptr;
     };
+
     constexpr std::array AudioVolumes{
         FAudioVolume{ .Name = "music-volume", .Field = &FAudioSettings::MusicVolume },
         FAudioVolume{ .Name = "sound-fx-volume", .Field = &FAudioSettings::SoundFxVolume },
         FAudioVolume{ .Name = "voices-volume", .Field = &FAudioSettings::VoicesVolume },
     };
+
     const auto Number = [](const std::string_view Value)
     {
         int Result = 0;

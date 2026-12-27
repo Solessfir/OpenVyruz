@@ -304,6 +304,7 @@ constexpr std::array<uint8_t, 64> Zigzag = {
     35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51,
     58, 59, 52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63,
 };
+
 constexpr std::array<uint8_t, 16> Scan4x4 = { 0, 1, 4, 8, 5, 2, 3, 6, 9, 12, 13, 10, 7, 11, 14, 15 };
 
 // The intra base and scale tables (DequantTablesBuild at 100013f0): the 8x8 set of a single-band plane at 10091238 and 10091558, and the 4x4 one at 100914b8 and 10091918.
@@ -313,6 +314,7 @@ constexpr std::array<uint8_t, 64> Base8x8 = {
     35, 35, 37, 41, 47, 51, 57, 71, 37, 39, 42, 49, 51, 55, 67, 83,
     39, 43, 51, 54, 57, 67, 77, 101, 45, 53, 57, 61, 71, 83, 101, 127,
 };
+
 constexpr std::array<uint8_t, QuantiserLevels> Scale8x8 = { 11, 14, 16, 18, 20, 22, 23, 24, 26, 28, 30, 32, 34, 36, 39, 40, 42, 45, 47, 49, 52, 55, 57, 60 };
 constexpr std::array<uint8_t, 16> Base4x4 = { 15, 31, 37, 41, 31, 37, 41, 47, 37, 41, 47, 61, 41, 47, 61, 73 };
 constexpr std::array<uint8_t, QuantiserLevels> Scale4x4 = { 1, 11, 11, 13, 13, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32 };
@@ -533,6 +535,7 @@ std::expected<void, std::string> ReadGopHeader(FBitReader& Reader, std::array<FP
             .BlockSize = BlockSizes[bLuma ? 0 : 1],
             .MacroblockSize = Macroblock,
         };
+
         if (Plane.Width != Layout.Width || Plane.Height != Layout.Height || Plane.MacroblockSize != Layout.MacroblockSize || Plane.BlockSize != Layout.BlockSize)
         {
             Plane = Layout;

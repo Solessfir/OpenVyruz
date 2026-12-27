@@ -128,6 +128,7 @@ struct FRingBand
     float Inner = 0.f;
     float Outer = 0.f;
 };
+
 inline constexpr FRingBand EnergyRingBand{ .Inner = 27.f, .Outer = 29.5f };
 inline constexpr FRingBand ShieldRingBand{ .Inner = 31.f, .Outer = 34.f };
 inline constexpr uint32_t RingSteps = 32;

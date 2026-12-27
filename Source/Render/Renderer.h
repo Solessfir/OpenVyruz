@@ -185,6 +185,7 @@ private:
         int32_t Top = 0;
         VkExtent2D Size{};
     };
+
     FPlacedView PlaceView() const;
     // The blur's chain from half the view down and the view's full-size copy, made again when the view's size changes.
     void CreateBlurTargets(VkExtent2D View);
@@ -238,6 +239,7 @@ private:
         VkDeviceSize Size = 0;
         VkDeviceSize Used = 0;
     };
+
     VkCommandBuffer UploadBatchCmd = VK_NULL_HANDLE;
     std::vector<FStagingSlab> BatchSlabs;
 

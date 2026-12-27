@@ -107,6 +107,7 @@ private:
         float LeftLow = 0.f;
         float RightLow = 0.f;
     };
+
     struct FChannel
     {
         std::shared_ptr<const FSample> Sample;
@@ -119,6 +120,7 @@ private:
         float Muffle = 0.f;
         FVoiceState State;
     };
+
     // A sound the mix let go of, fading out where it was.
     struct FTail
     {
@@ -129,6 +131,7 @@ private:
         bool bReverb = false;
         FVoiceState State;
     };
+
     struct FDevice;
     struct FReverb;
 

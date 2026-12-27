@@ -631,6 +631,7 @@ std::optional<uint32_t> ParseBehaviour(const std::string_view Text)
             { "patrol", BehaviourPatrol },
             { "straight", BehaviourStraight },
         } };
+
         if (const auto Movement = std::ranges::find(Movements, Name, &std::pair<std::string_view, uint32_t>::first); Movement != Movements.end())
         {
             if (Bits != 0)
@@ -673,6 +674,7 @@ FPlayerCommand PlayerCommandFromKeys(const bool bForward, const bool bBackward, 
         .Turn = bTurnLeft ? EPlayerTurn::Left : bTurnRight ? EPlayerTurn::Right : EPlayerTurn::None,
         .Thrust = bForward ? EPlayerThrust::Forward : bBackward ? EPlayerThrust::Backward : EPlayerThrust::None,
     };
+
     if (bStrafeLeft)
     {
         Command.Strafe = -StrafeSpeed;
@@ -948,6 +950,7 @@ FPlayerState SpawnPlayer(const FLevelObject& Object, const FMovementClass& Class
         .Speed = Class.ThrustInitial,
         .Direction = Object.Direction < DirectionCount ? Object.Direction : 0,
     };
+
     Player.PreviousPosition = Player.Position;
     Player.Center = CollisionFromWorld(Player.Position);
     Player.Pose = Player.TargetPose = Player.Direction * PosesPerDirection + 1;
@@ -1338,6 +1341,7 @@ std::optional<FObjectBody> CreateObjectBody(const FLevel& Level, const size_t In
         .bUseInertia = Number(&Properties, "Use-inertia") != 0.f,
         .Radius = float(Object.BoundingBoxSize),
     };
+
     FObjectBody Body{
         .ObjectIndex = Index,
         .Class = Class,
@@ -1354,6 +1358,7 @@ std::optional<FObjectBody> CreateObjectBody(const FLevel& Level, const size_t In
         .ShieldUpStep = Number(&Properties, "Shield-up-step"),
         .ShieldMin = Number(FindBlock(Properties, "Shield"), "Min"),
     };
+
     Body.Absorptions = ReadAbsorptions(Properties);
 
     for (const FLevelPropertyBlock& Child : Properties.Children)
@@ -1379,6 +1384,7 @@ std::optional<FObjectBody> CreateObjectBody(const FLevel& Level, const size_t In
             .OffMax = int32_t(Number(Off, "Max")),
             .bKeepBoxHidden = Number(&Properties, "Keep-bb-when-invisible") != 0.f,
         };
+
         Body.State.Direction = Object.Direction < DirectionCount ? Object.Direction : 0;
     }
 
@@ -1424,6 +1430,7 @@ std::optional<FObjectBody> CreateObjectBody(const FLevel& Level, const size_t In
             .TopTurnTimeout = int32_t(Number(&Properties, "Turret-turn-timeout")),
             .Tilt = int(Number(&Properties, "Banking-level")),
         });
+
         if (const FLevelPropertyBlock* const Patrol = FindTypeBlock(Properties, "Patrol"); Patrol && (*Behaviour & BehaviourMovementMask) == BehaviourPatrol)
         {
             const int PathId = int(Number(Patrol, "Path-ID"));
@@ -1455,6 +1462,7 @@ std::optional<FObjectBody> CreateObjectBody(const FLevel& Level, const size_t In
                 .SensorRange = Number(Seeker, "Sensor-Range"),
                 .Work = { .Interval = int32_t(Number(Seeker, "Scan-Delay")), .Radius = uint32_t(Number(Seeker, "Min-distance")) },
             };
+
             // A negative Location means the placement position.
             if (const FLevelPropertyBlock* const Guardian = FindTypeBlock(Properties, "Guardian"); Guardian && (*Behaviour & BehaviourGuardian) != 0)
             {
@@ -1595,6 +1603,7 @@ std::expected<void, std::string> VerifyPlayerMovement()
         .TurnTimeout = 18,
         .bUseInertia = true,
     };
+
     FPlayerState Player{ .Position = { .X = 2000.f, .Y = 2000.f }, .Direction = 9 };
     Player.Center = CollisionFromWorld(Player.Position);
     constexpr int ForwardSteps = 20;
@@ -1615,6 +1624,7 @@ std::expected<void, std::string> VerifyPlayerMovement()
         .SpeedMax = BulletThrust,
         .Friction = { .X = 1.f, .Y = 1.f },
     };
+
     for (int Direction = 0; Direction < DirectionCount; ++Direction)
     {
         FPlayerState Bullet{ .Speed = BulletThrust, .Direction = Direction };
@@ -1674,6 +1684,7 @@ std::expected<void, std::string> VerifyPlayerMovement()
             .X = (Shape.Points[0].X + Shape.Points[1].X) * 0.5f,
             .Y = (Shape.Points[0].Y + Shape.Points[1].Y) * 0.5f,
         };
+
         constexpr float Radius = 10.f;
         FMovementClass WallClass = Class;
         WallClass.Radius = Radius;
@@ -1694,6 +1705,7 @@ std::expected<void, std::string> VerifyPlayerMovement()
                     .Center = { .X = Body.State.Center.X + Normal.X * (WallClass.Radius + Radius + PlayerGap), .Y = Body.State.Center.Y + Normal.Y * (WallClass.Radius + Radius + PlayerGap) },
                     .Direction = FindDirection({ .X = bVertical ? -Side : 0.f, .Y = bVertical ? 0.f : -Side }),
                 };
+
                 Mover.Position = Mover.PreviousPosition = WorldFromCollision(Mover.Center);
                 std::array<FObjectBody, 1> Bodies{ Body };
                 bool bPushed = false;
@@ -1848,6 +1860,7 @@ std::expected<std::string, std::string> VerifyDemoReplay(FResourceArchive& Archi
                 .X = float(double(Scale) * (double(Player.Center.X) - PreviousCenter.X)),
                 .Y = float(double(Scale) * (double(Player.Center.Y) - PreviousCenter.Y)),
             };
+
             Player.PreviousPosition = { .X = Previous.X, .Y = Previous.Y };
         }
 
@@ -1918,6 +1931,7 @@ ESurprise SurpriseFromName(const std::string_view Name)
         { "malus-trap", ESurprise::Trap },
         { "malus-weapon-jam", ESurprise::WeaponJam },
     } };
+
     const std::string Lower = ToLowerName(Name);
     const auto Found = std::ranges::find(Names, std::string_view(Lower), &std::pair<std::string_view, ESurprise>::first);
     return Found == Names.end() ? ESurprise::None : Found->second;
@@ -2613,6 +2627,7 @@ std::vector<FObjectBob> ActivateObjects(FLevel& Level, const std::span<FObjectBo
             .bWhenStatic = Number("Vertical-bounce-when-static") != 0.f,
             .bWhenMoving = Number("Vertical-bounce-when-moving") != 0.f,
         };
+
         constexpr int PhaseDivisorMax = 256;
         constexpr float FullTurn = 2.f * std::numbers::pi_v<float>;
         // A zero draw makes the phase infinite, so that object's bob stays at its average altitude.
@@ -3111,6 +3126,7 @@ void AdvanceEffect(FEffect& Effect, const FEffectClass& Class, const uint32_t St
         .ChannelMask = Class.ChannelMask,
         .Priority = Class.Priority,
     };
+
     const uint32_t FrameCount = uint32_t(Class.Animation.Frames.size());
     Effect.FrameTimer -= int32_t(StepMilliseconds);
     // A looping animation of zero-length frames would never leave this loop; one pass through it is enough.
@@ -3187,6 +3203,7 @@ void SpawnEffect(FCombat& Combat, const std::string_view ClassName, const FColli
         .BlastTimer = BlastDelayMilliseconds,
         .NextCreates = FirstCreateTimes(Class->Creates),
     };
+
     // ObjectInitialize shows the first frame straight away.
     AdvanceEffect(Effect, *Class, 0);
     Combat.Effects.push_back(Effect);
@@ -3222,6 +3239,7 @@ void ThrowBounceSpark(FCombat& Combat, const std::array<std::string, 4>& Sides, 
         DownLeft,
         DownRight,
     };
+
     const size_t Side = Mover.X < Point.X ? (Mover.Y < Point.Y ? DownRight : UpRight) : (Mover.Y < Point.Y ? DownLeft : UpLeft);
     const auto Class = std::ranges::find(Combat.EffectClasses, Sides[Side], &FEffectClass::Name);
     if (Sides[Side].empty() || Class == Combat.EffectClasses.end())
@@ -3270,6 +3288,7 @@ void AttachOrbiters(FCombat& Combat, const size_t Host, const FCollisionPoint Ho
                 .OnTimer = Class->OnTimeout,
                 .OffTimer = Class->OffTimeout,
             };
+
             for (const FCreateBlock& Create : Class->Creates)
             {
                 Orbiter.NextCreates.push_back(Create.Delay);
@@ -3343,6 +3362,7 @@ void RunCreates(FCombat& Combat, const FLevel& Level, const std::span<const FCre
             .Altitude = Altitude,
             .LifeTime = Class ? uint32_t(ClassNumber(*Class, "Life-Time")) : 0,
         };
+
         // The class as the level resolved it, with the library's DEFAULT-PROPERTY and Derived-From values.
         const auto Template = Level.ClassObjects.find(Create.Name);
         if (Template != Level.ClassObjects.end() && (Create.bRandomDirection || Create.bSetSpeed))
@@ -3370,6 +3390,7 @@ void RunCreates(FCombat& Combat, const FLevel& Level, const std::span<const FCre
                     .Speed = Thrust,
                     .Direction = Direction,
                 };
+
                 for (const FLevelPropertyBlock& Child : Resolved.Children)
                 {
                     if (Child.Kind == "CREATE")
@@ -3422,6 +3443,7 @@ std::expected<void, std::string> LoadAmmoClass(FCombat& Combat, const FLevel& Le
         .bUseInertia = ClassNumber(*Ammo, "Use-inertia") != 0.f,
         .Radius = BoundingBoxSize != 0 ? float(BoundingBoxSize) : DefaultCollisionRadius,
     };
+
     if (Movement.Weight == 0.f)
     {
         return std::unexpected(std::format("{}: zero Weight", AmmoName));
@@ -3463,6 +3485,7 @@ std::expected<void, std::string> LoadAmmoClass(FCombat& Combat, const FLevel& Le
         .bDropped = Behaviour && (*Behaviour & BehaviourMovementMask) == BehaviourFixed,
         .ActiveAfter = int32_t(ClassNumber(*AmmoBlock, "Active-after")),
     });
+
     for (const FLevelPropertyBlock& Child : Ammo->Children)
     {
         if (Child.Kind == "TYPE" && Child.Name == "Explosion")
@@ -3542,6 +3565,7 @@ std::expected<size_t, std::string> LoadWeapon(FCombat& Combat, const FLevel& Lev
         .SoundChannelMask = Channels.ChannelMask,
         .SoundPriority = Channels.Priority,
     });
+
     return Combat.Weapons.size() - 1;
 }
 
@@ -3581,6 +3605,7 @@ std::expected<void, std::string> LoadEffect(FCombat& Combat, const FLevel& Level
         .LoopStart = Animation.LoopStart,
         .bLoop = ClassNumber(*Effect, "Loop") != 0.f,
     };
+
     EffectClass.bUniqAtXy = ClassNumber(*Class, "Uniq-at-xy") != 0.f;
     if (const float Stretch = ClassNumber(*Effect, "Stretch-ratio"); Stretch != 0.f)
     {
@@ -3593,6 +3618,7 @@ std::expected<void, std::string> LoadEffect(FCombat& Combat, const FLevel& Level
         { "malus-banana", EFxEvent::Banana },
         { "do-fx", EFxEvent::Always },
     } };
+
     const std::string EventName = ToLowerName(Effect->Find("Check-event"));
     const auto Event = std::ranges::find(Events, EventName, &std::pair<std::string_view, EFxEvent>::first);
     EffectClass.Count = int(ClassNumber(*Effect, "Count"));
@@ -3767,6 +3793,7 @@ EWeaponFire FireWeapon(FCombat& Combat, FWeaponState& State, const FShooter& Sho
                 .X = float(double(float(double(Distance) * double(Direction.X))) + double(Base.X)),
                 .Y = float(double(float(double(Distance) * double(Direction.Y))) + double(Base.Y)),
             };
+
             if (Weapon.WeaponsGap != 0.f)
             {
                 const double Sign = bSecondSide ? -1. : 1.;
@@ -3780,6 +3807,7 @@ EWeaponFire FireWeapon(FCombat& Combat, FWeaponState& State, const FShooter& Sho
                 .Owner = Shooter.ObjectIndex,
                 .Energy = Ammo->Energy,
             };
+
             for (const FCreateBlock& Create : Ammo->Creates)
             {
                 Shot.NextCreates.push_back(Create.Delay);
@@ -3794,6 +3822,7 @@ EWeaponFire FireWeapon(FCombat& Combat, FWeaponState& State, const FShooter& Sho
                 .X = float(double(float(double(Shot.State.Speed) * double(Facing.X))) + double(Shooter.Velocity.X)),
                 .Y = float(double(float(double(Shot.State.Speed) * double(Facing.Y))) + double(Shooter.Velocity.Y)),
             };
+
             if (Weapon.InitialSlope < 0.f)
             {
                 Shot.bSloped = true;
@@ -4119,6 +4148,7 @@ std::expected<std::vector<FDoor>, std::string> CreateDoors(const FLevel& Level, 
             .Emitter = MakeSoundEmitter(Object.Properties.Find("Sample-channel-range"), Object.Properties.Find("Sample-channel-priority"), Object.X, Object.Y,
                 Object.Altitude),
         };
+
         // AnimInitializeGraphics shows the last frame of the animation for the activation state, and the timer starts full.
         // Its fresh animation instance has no position yet (ObjectDraw gives it one), so a sound on that frame plays from the origin.
         const bool bOpen = (Door.Flags & DoorOpen) != 0;
@@ -4265,6 +4295,7 @@ void StartSurprise(FCombat& Combat, const FLevel& Level, std::vector<FObjectBody
     constexpr std::array<std::string_view, 5> InvulnerabilityFx = {
         "invulnerability-fx-1", "invulnerability-fx-2", "invulnerability-fx-3", "invulnerability-fx-4", "invulnerability-fx-5",
     };
+
     switch (Type)
     {
         case ESurprise::ReverseCommands:
@@ -4658,6 +4689,7 @@ void StepSurprises(FCombat& Combat, const FLevel& Level, std::vector<FObjectBody
                 .X = Along * (State.Body.X - State.ReturnStart->X) + State.ReturnStart->X,
                 .Y = Along * (State.Body.Y - State.ReturnStart->Y) + State.ReturnStart->Y,
             };
+
             Player.PreviousPosition = Player.Position;
             Player.Center = CollisionFromWorld(Player.Position);
         }
@@ -5012,6 +5044,7 @@ std::expected<FCombat, std::string> CreateCombat(FLevel& Level, const FLevelObje
             .Direction = Object.Direction == ObjectDirectionCount ? 0 : Object.Direction,
             .Weapon = { .Weapon = *Weapon, .Slope = Combat.Weapons[*Weapon].InitialSlope },
         };
+
         Turret.AimDirection = Turret.Direction;
         if (AmmoEntry != Object.Properties.Children.end())
         {
@@ -5218,6 +5251,7 @@ void SpawnDownSpark(FCombat& Combat, const FCollisionPoint Position, const float
         .X = Position.X + std::cos(Angle) * Spread,
         .Y = Position.Y + std::sin(Angle) * Spread * 0.5f,
     };
+
     SpawnEffect(Combat, Chosen, Spot, Altitude);
 }
 
@@ -5457,6 +5491,7 @@ void StepPlayerWeapon(FCombat& Combat, const bool bFire, FPlayerState& Player, c
         .ObjectIndex = PlayerIndex,
         .Spread = Surprises.TripleSpread,
     };
+
     const float RoundsBefore = Stock ? Stock->Count : 0.f;
     // Each shot under Circular Fire turns the player to the next direction of its ring and its pose two on, without its target pose.
     if (const EWeaponFire Result = FireWeapon(Combat, State, Shooter, Stock); Result == EWeaponFire::Failed)
@@ -6390,6 +6425,7 @@ void StepActors(FCombat* const Combat, const std::span<FObjectBody> Bodies, cons
                 .SpriteSize = Body.Class.Radius * 2.f,
                 .ObjectIndex = Body.ObjectIndex,
             };
+
             FireWeapon(*Combat, Seeker.WeaponState, Shooter, &Seeker.Ammo);
         }
 
@@ -6574,6 +6610,7 @@ void StepTurrets(FCombat& Combat, const uint32_t StepMilliseconds, const FTerrai
                 .SpriteSize = Body.Class.Radius * 2.f,
                 .ObjectIndex = Body.ObjectIndex,
             };
+
             FireWeapon(Combat, Turret.Weapon, Shooter, &Turret.Ammo);
         }
     }
@@ -6601,6 +6638,7 @@ void DropContents(FRandom& Random, const FLevelObject& Object, std::vector<FDrop
         int Chance = 0;
         int OutOf = 0;
     };
+
     std::vector<FEntry> Have;
     std::vector<FEntry> Chances;
     for (const auto& [Key, Value] : Object.Properties.Fields | std::views::reverse)
@@ -6891,6 +6929,7 @@ void StepProjectiles(FCombat& Combat, const uint32_t StepMilliseconds, const FTe
         constexpr float LowerLimit = 1.f;
         return State.Position.X < LowerLimit || float(Level.WorldExtentX) <= State.Position.X || State.Position.Y < LowerLimit || float(Level.WorldExtentY) <= State.Position.Y;
     });
+
     Combat.Trails.insert(Combat.Trails.end(), std::make_move_iterator(Left.begin()), std::make_move_iterator(Left.end()));
 
     // The mines' part of EngineUpdateObjects (004406e0). While the off timer runs a mine is left out of its update; when it runs out ObjectShow (00439140) shows the mine and makes it solid,
@@ -7074,12 +7113,14 @@ void StepProjectiles(FCombat& Combat, const uint32_t StepMilliseconds, const FTe
                     .X = std::clamp(Shot.State.Position.X, 0.f, float(Level.WorldExtentX) - 1.f),
                     .Y = std::clamp(Shot.State.Position.Y, 0.f, float(Level.WorldExtentY) - 1.f),
                 };
+
                 const auto Class = std::ranges::find(Combat.EffectClasses, Name, &FEffectClass::Name);
                 const bool bTaken = Class != Combat.EffectClasses.end() && Class->bUniqAtXy &&
                     std::ranges::any_of(Combat.Effects, [&](const FEffect& Effect)
                     {
                         return Effect.ClassIndex == size_t(Class - Combat.EffectClasses.begin()) && !Effect.bFinished && Effect.Position.X == Spot.X && Effect.Position.Y == Spot.Y;
                     });
+
                 if (!bTaken && IsNearView(Spot, ViewerOf(Spot), Combat.ViewWidth))
                 {
                     SpawnEffect(Combat, Name, Spot, bHit ? float(Shot.Altitude) : 0.f);
@@ -8168,6 +8209,7 @@ std::expected<std::string, std::string> VerifyDifficultySwitch(FResourceArchive&
         float ShieldUpStep = 0.f;
         uint32_t FireDelay = 0;
     };
+
     struct FValues
     {
         float ShieldMax = 0.f;
@@ -8175,6 +8217,7 @@ std::expected<std::string, std::string> VerifyDifficultySwitch(FResourceArchive&
         float ShieldUpStep = 0.f;
         std::vector<FHunter> Hunters;
     };
+
     // The level started on Start, then switched to each of Through in turn; CreateCombat adds to the level, so each run loads its own.
     const auto Run = [&](const size_t Start, const std::initializer_list<size_t> Through) -> std::expected<FValues, std::string>
     {
@@ -8298,6 +8341,7 @@ std::expected<std::string, std::string> VerifyCombat(FResourceArchive& Archive)
         FCollisionPoint{ .X = 200.f, .Y = 200.f },
         FCollisionPoint{ .X = 100.f, .Y = 100.f },
     };
+
     for (size_t Index = 0; Index < SearchTargets.size(); ++Index)
     {
         constexpr int32_t ScanDelay = 100;
@@ -8307,6 +8351,7 @@ std::expected<std::string, std::string> VerifyCombat(FResourceArchive& Archive)
             .State = { .Center = { .X = 100.f, .Y = 100.f } },
             .Turret = FTurret{ .VisionDirections = DirectionCount / 2, .SensorRange = 1000.f, .ScanDelay = ScanDelay },
         } };
+
         const FPlayerState TargetState{ .Center = SearchTargets[Index] };
         FPlayerInventory TargetInventory;
         const FPlayerTarget Target{ .State = TargetState, .Inventory = TargetInventory };
@@ -8744,6 +8789,7 @@ FDifficultyTable LoadDifficulties(const std::string_view Text)
         { "shield-up-item-value-ratio", &FDifficulty::ShieldUpItemValueRatio },
         { "nrj-up-item-value-ratio", &FDifficulty::EnergyUpItemValueRatio },
     } };
+
     size_t Level = Table.DefaultLevel;
     for (const auto Part : std::views::split(Text, '\n'))
     {

@@ -190,6 +190,7 @@ std::optional<FMovie> Read(const std::span<const uint8_t> File)
 
             return true;
         });
+
     if (!bRead || !Chunks || !VideoStream || Movie.FrameMicroseconds == 0)
     {
         return std::nullopt;
@@ -220,6 +221,7 @@ std::optional<FMovie> Read(const std::span<const uint8_t> File)
     {
         return bList && Id == RecordList ? ForEachChunk(Payload, AddChunk) : AddChunk(Id, Payload, bList);
     });
+
     if (!bChunks)
     {
         return std::nullopt;

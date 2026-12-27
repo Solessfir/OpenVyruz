@@ -179,6 +179,7 @@ struct FBlockStyle
     std::string_view LineEnd;
     bool bBracketRoot = false;
 };
+
 constexpr FBlockStyle LevelStyle{ .LineEnd = "\n", .bBracketRoot = true };
 constexpr FBlockStyle ClassStyle{ .LineEnd = "\r\n", .bBracketRoot = false };
 
@@ -1306,6 +1307,7 @@ std::string CompareLevel(FResourceArchive& ArchiveA, FResourceArchive& ArchiveB,
         { std::ranges::equal(A->Objects, B->Objects, SameObject), "objects" },
         { std::ranges::equal(A->PatrolPaths, B->PatrolPaths, SamePath), "patrol paths" },
     };
+
     for (const auto& [bSame, Part] : Checks)
     {
         if (!bSame)

@@ -442,6 +442,7 @@ FMapBox LevelMapBox(const FLevel& Level, const float ViewWidth)
         .WorldWidth = float((Right - Left) * BlockWidth),
         .WorldHeight = float((Bottom - Top) * BlockHeight),
     };
+
     const float Scale = std::min((ViewWidth - 2.f * Margin) / Box.WorldWidth, (ScreenHeight - 2.f * Margin) / Box.WorldHeight);
     Box.Width = std::floor(Box.WorldWidth * Scale);
     Box.Height = std::floor(Box.WorldHeight * Scale);
@@ -655,6 +656,7 @@ std::expected<FObjectSprites, std::string> CreateObjectSprites(FResourceArchive&
         FPackedSheet Packed;
         std::vector<Gaf::FAnimation> Animations;
     };
+
     std::vector<FDecodedSheet> Decoded(UniquePaths.size());
     std::atomic<size_t> NextIndex{ 0 };
     const auto Worker = [&]

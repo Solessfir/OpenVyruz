@@ -170,6 +170,7 @@ FMenuState FMenuArt::Start(const FMenu& Menu) const
         .CursorY = Menu.StepY * int32_t(Menu.StartItem) - Menu.StepY / 2 + Menu.Top,
         .SliderValue = Menu.SliderValue,
     };
+
     if (Cursor)
     {
         State.CursorPlayback = StartAnimation(*Cursor);

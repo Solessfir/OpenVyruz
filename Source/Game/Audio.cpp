@@ -242,12 +242,14 @@ void FAudio::ApplyReverb()
         std::string_view Zone;
         Sound::FReverbPreset Preset;
     };
+
     constexpr std::array ZoneReverbs{
         FZoneReverb{ .Zone = "cave", .Preset = { .RoomSize = 0.85f, .Damping = 0.6f, .Wet = 0.45f } },
         FZoneReverb{ .Zone = "underground", .Preset = { .RoomSize = 0.7f, .Damping = 0.5f, .Wet = 0.38f } },
         FZoneReverb{ .Zone = "hitek", .Preset = { .RoomSize = 0.45f, .Damping = 0.2f, .Wet = 0.3f } },
         FZoneReverb{ .Zone = "cpu", .Preset = { .RoomSize = 0.4f, .Damping = 0.15f, .Wet = 0.3f } },
     };
+
     // Music and voices stay dry.
     constexpr uint32_t SendMask = Sound::FMixer::AllChannels & ~ChannelBit(MusicChannel) & ~ChannelBit(VoiceChannel);
     const auto Found = std::ranges::find(ZoneReverbs, Zone, &FZoneReverb::Zone);

@@ -158,6 +158,7 @@ private:
                 .X = bAxisY ? (bConstant ? To.X : float(double(Endpoint.Position) * Slope + Intercept)) : Endpoint.Position,
                 .Y = bAxisY ? Endpoint.Position : (bConstant ? To.Y : float(double(Endpoint.Position) * Slope + Intercept)),
             };
+
             if (Min.X <= Point.X && Point.X <= Max.X && Min.Y <= Point.Y && Point.Y <= Max.Y && Overlaps(Obstacles[Endpoint.Obstacle], Point, Point))
             {
                 return FHit{ .Obstacle = Endpoint.Obstacle, .Point = Point };
@@ -423,6 +424,7 @@ EPathStatus FPathSearch::Advance(std::span<const FPathObstacle> Obstacles, FColl
             FCollisionPoint{ .X = float((double(Obstacle.Min.X) - HalfExtent.X) - CornerClearance), .Y = float(double(Obstacle.Max.Y) + HalfExtent.Y + CornerClearance) },
             FCollisionPoint{ .X = float(double(Obstacle.Max.X) + HalfExtent.X + CornerClearance), .Y = float(double(Obstacle.Max.Y) + HalfExtent.Y + CornerClearance) },
         };
+
         // PathBranch at 00410250 inserts corners in reverse order and shares duplicate suppression across routes.
         for (size_t Reverse = CornerCount; Reverse > 0; --Reverse)
         {
@@ -510,6 +512,7 @@ std::expected<void, std::string> VerifyPathSearch()
         FPathObstacle{ .Min = { .X = 40.f, .Y = 0.f }, .Max = { .X = 40.f, .Y = 100.f } },
         FPathObstacle{ .Min = { .X = 0.f, .Y = 40.f }, .Max = { .X = 100.f, .Y = 40.f } },
     };
+
     if (FPathQuery(TiedCrossings, false).FindCrossing(From, { .X = 100.f, .Y = 100.f }, HalfExtent) != 1)
     {
         return std::unexpected("Path Y-contact tie self-check failed");
