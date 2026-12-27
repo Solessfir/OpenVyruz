@@ -219,8 +219,16 @@ private:
     VkPipeline SpritePipelines[static_cast<size_t>(ESpriteBlend::Count)]{};
     VkFormat PipelineFormat = VK_FORMAT_UNDEFINED;
     std::vector<FTexture> Textures;
+    struct FStagingSlab
+    {
+        VkBuffer Buffer = VK_NULL_HANDLE;
+        VkDeviceMemory Memory = VK_NULL_HANDLE;
+        uint8_t* Mapped = nullptr;
+        VkDeviceSize Size = 0;
+        VkDeviceSize Used = 0;
+    };
     VkCommandBuffer UploadBatchCmd = VK_NULL_HANDLE;
-    std::vector<std::pair<VkBuffer, VkDeviceMemory>> BatchStaging;
+    std::vector<FStagingSlab> BatchSlabs;
 
     FFrame Frames[FramesInFlight];
     uint32_t FrameIndex = 0;

@@ -925,7 +925,7 @@ void FRenderer::EndUploadBatch()
     }
 
     vkEndCommandBuffer(UploadBatchCmd);
-    if (!BatchStaging.empty())
+    if (!BatchSlabs.empty())
     {
         const VkSubmitInfo SubmitInfo{
             .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
@@ -934,46 +934,97 @@ void FRenderer::EndUploadBatch()
         };
         Check(vkQueueSubmit(Queue, 1, &SubmitInfo, VK_NULL_HANDLE), "vkQueueSubmit");
         vkQueueWaitIdle(Queue);
-        for (const auto& [Buffer, Memory] : BatchStaging)
+        for (const FStagingSlab& Slab : BatchSlabs)
         {
-            vkDestroyBuffer(Device, Buffer, nullptr);
-            vkFreeMemory(Device, Memory, nullptr);
+            vkUnmapMemory(Device, Slab.Memory);
+            vkDestroyBuffer(Device, Slab.Buffer, nullptr);
+            vkFreeMemory(Device, Slab.Memory, nullptr);
         }
 
-        BatchStaging.clear();
+        BatchSlabs.clear();
     }
 
     vkFreeCommandBuffers(Device, CommandPool, 1, &UploadBatchCmd);
     UploadBatchCmd = VK_NULL_HANDLE;
 }
 
-// Staging copy into the active upload batch, or a one-off command buffer that waits for the queue when uploading outside a batch.
+// Staging copy into the active upload batch (sub-allocated from a pooled 16 MiB slab), or a one-off command buffer outside a batch.
 void FRenderer::UploadTexture(const VkImage Image, const uint32_t Width, const uint32_t Height, const std::span<const uint32_t> Rgba, const VkImageLayout From)
 {
     const VkDeviceSize ByteSize = Rgba.size_bytes();
-    VkBuffer Staging;
-    VkDeviceMemory StagingMemory;
-    const VkBufferCreateInfo BufferInfo{
-        .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
-        .size = ByteSize,
-        .usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
-    };
-    Check(vkCreateBuffer(Device, &BufferInfo, nullptr, &Staging), "vkCreateBuffer");
-    VkMemoryRequirements BufferRequirements;
-    vkGetBufferMemoryRequirements(Device, Staging, &BufferRequirements);
-    const VkMemoryAllocateInfo BufferAlloc{
-        .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
-        .allocationSize = BufferRequirements.size,
-        .memoryTypeIndex = FindMemoryType(BufferRequirements.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT),
-    };
-    Check(vkAllocateMemory(Device, &BufferAlloc, nullptr, &StagingMemory), "vkAllocateMemory");
-    vkBindBufferMemory(Device, Staging, StagingMemory, 0);
-    void* Mapped = nullptr;
-    vkMapMemory(Device, StagingMemory, 0, ByteSize, 0, &Mapped);
-    std::memcpy(Mapped, Rgba.data(), ByteSize);
-    vkUnmapMemory(Device, StagingMemory);
-
     const bool bBatched = UploadBatchCmd != VK_NULL_HANDLE;
+    VkBuffer Staging = VK_NULL_HANDLE;
+    VkDeviceMemory OneOffMemory = VK_NULL_HANDLE;
+    VkDeviceSize BufferOffset = 0;
+    if (bBatched)
+    {
+        constexpr VkDeviceSize SlabMinBytes = 16u << 20;
+        constexpr VkDeviceSize CopyAlign = 4;
+        FStagingSlab* TargetSlab = nullptr;
+        for (FStagingSlab& Slab : BatchSlabs)
+        {
+            const VkDeviceSize Aligned = (Slab.Used + CopyAlign - 1) & ~(CopyAlign - 1);
+            if (Aligned + ByteSize <= Slab.Size)
+            {
+                BufferOffset = Aligned;
+                Slab.Used = Aligned + ByteSize;
+                TargetSlab = &Slab;
+                break;
+            }
+        }
+
+        if (!TargetSlab)
+        {
+            FStagingSlab Slab{ .Size = std::max(ByteSize, SlabMinBytes), .Used = ByteSize };
+            const VkBufferCreateInfo BufferInfo{
+                .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+                .size = Slab.Size,
+                .usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+            };
+            Check(vkCreateBuffer(Device, &BufferInfo, nullptr, &Slab.Buffer), "vkCreateBuffer");
+            VkMemoryRequirements BufferRequirements;
+            vkGetBufferMemoryRequirements(Device, Slab.Buffer, &BufferRequirements);
+            const VkMemoryAllocateInfo BufferAlloc{
+                .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
+                .allocationSize = BufferRequirements.size,
+                .memoryTypeIndex = FindMemoryType(BufferRequirements.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT),
+            };
+            Check(vkAllocateMemory(Device, &BufferAlloc, nullptr, &Slab.Memory), "vkAllocateMemory");
+            vkBindBufferMemory(Device, Slab.Buffer, Slab.Memory, 0);
+            void* Mapped = nullptr;
+            vkMapMemory(Device, Slab.Memory, 0, Slab.Size, 0, &Mapped);
+            Slab.Mapped = static_cast<uint8_t*>(Mapped);
+            BatchSlabs.push_back(Slab);
+            TargetSlab = &BatchSlabs.back();
+            BufferOffset = 0;
+        }
+
+        Staging = TargetSlab->Buffer;
+        std::memcpy(TargetSlab->Mapped + BufferOffset, Rgba.data(), ByteSize);
+    }
+    else
+    {
+        const VkBufferCreateInfo BufferInfo{
+            .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
+            .size = ByteSize,
+            .usage = VK_BUFFER_USAGE_TRANSFER_SRC_BIT,
+        };
+        Check(vkCreateBuffer(Device, &BufferInfo, nullptr, &Staging), "vkCreateBuffer");
+        VkMemoryRequirements BufferRequirements;
+        vkGetBufferMemoryRequirements(Device, Staging, &BufferRequirements);
+        const VkMemoryAllocateInfo BufferAlloc{
+            .sType = VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO,
+            .allocationSize = BufferRequirements.size,
+            .memoryTypeIndex = FindMemoryType(BufferRequirements.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT),
+        };
+        Check(vkAllocateMemory(Device, &BufferAlloc, nullptr, &OneOffMemory), "vkAllocateMemory");
+        vkBindBufferMemory(Device, Staging, OneOffMemory, 0);
+        void* Mapped = nullptr;
+        vkMapMemory(Device, OneOffMemory, 0, ByteSize, 0, &Mapped);
+        std::memcpy(Mapped, Rgba.data(), ByteSize);
+        vkUnmapMemory(Device, OneOffMemory);
+    }
+
     VkCommandBuffer Cmd = UploadBatchCmd;
     if (!bBatched)
     {
@@ -995,6 +1046,7 @@ void FRenderer::UploadTexture(const VkImage Image, const uint32_t Width, const u
     TransitionImage(Cmd, Image, From, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, bSampled ? VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT : VK_PIPELINE_STAGE_2_NONE,
         bSampled ? VK_ACCESS_2_SHADER_SAMPLED_READ_BIT : VK_ACCESS_2_NONE, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
     const VkBufferImageCopy Region{
+        .bufferOffset = BufferOffset,
         .imageSubresource = { VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1 },
         .imageExtent = { Width, Height, 1 },
     };
@@ -1004,7 +1056,6 @@ void FRenderer::UploadTexture(const VkImage Image, const uint32_t Width, const u
 
     if (bBatched)
     {
-        BatchStaging.emplace_back(Staging, StagingMemory);
         return;
     }
 
@@ -1018,7 +1069,7 @@ void FRenderer::UploadTexture(const VkImage Image, const uint32_t Width, const u
     vkQueueWaitIdle(Queue);
     vkFreeCommandBuffers(Device, CommandPool, 1, &Cmd);
     vkDestroyBuffer(Device, Staging, nullptr);
-    vkFreeMemory(Device, StagingMemory, nullptr);
+    vkFreeMemory(Device, OneOffMemory, nullptr);
 }
 
 uint32_t FRenderer::CreateTexture(const uint32_t Width, const uint32_t Height, const std::vector<uint32_t>& Rgba)
