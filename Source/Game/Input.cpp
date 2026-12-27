@@ -366,7 +366,7 @@ bool FKeyBindings::BindAlone(const EInputDevice Device, const EAction Action, co
     const auto Same = [&](const FBinding& Other)
     { return (Other.Code & BindingCodeMask) == (Binding.Code & BindingCodeMask) && (Other.Modifier & BindingCodeMask) == (Binding.Modifier & BindingCodeMask); };
     if ((Bindings[size_t(Action)].Code & FixedBinding) != 0 ||
-        std::ranges::any_of(Bindings, [&](const FBinding& Other) { return (Other.Code & FixedBinding) != 0 && Same(Other); }))
+        std::ranges::any_of(std::span(Bindings).subspan(1), [&](const FBinding& Other) { return (Other.Code & FixedBinding) != 0 && Same(Other); }))
     {
         return false;
     }

@@ -436,11 +436,18 @@ bool FTerrainCollision::IsWater(const int X, const int Y) const
 bool FTerrainCollision::IsOpenGround(const int X, const int Y, const int Margin) const
 {
     constexpr uint32_t EnclosedGround = 0xff;
+    const int Left = std::max(X - Margin, 0);
     const int Right = std::min(X + Margin, int(MarkerWidth) - 1);
+    const int Top = std::max(Y - Margin, 0);
     const int Bottom = std::min(Y + Margin, int(MarkerHeight) - 1);
-    for (int CellX = std::max(X - Margin, 0); CellX <= Right; ++CellX)
+    if (Right < Left || Bottom < Top)
     {
-        for (int CellY = std::max(Y - Margin, 0); CellY <= Bottom; ++CellY)
+        return false;
+    }
+
+    for (int CellX = Left; CellX <= Right; ++CellX)
+    {
+        for (int CellY = Top; CellY <= Bottom; ++CellY)
         {
             if (Markers[size_t(CellX) * MarkerHeight + size_t(CellY)] != EnclosedGround)
             {
@@ -504,6 +511,11 @@ std::optional<FTerrainHit> QueryTerrainCollision(const FTerrainCollision& Terrai
         const float Limit = bForward ? (Axis == 0 ? NewBox.Max.X : NewBox.Max.Y) + Candidate.Radius : NewMin - Candidate.Radius;
         const float DeltaX = Candidate.Center.X - Previous.Center.X;
         const float DeltaY = Candidate.Center.Y - Previous.Center.Y;
+        if ((Axis == 0 && DeltaX == 0.f) || (Axis == 1 && DeltaY == 0.f))
+        {
+            continue;
+        }
+
         const float Slope = Axis == 0 ? DeltaY / DeltaX : DeltaX / DeltaY;
         const float Intercept = Axis == 0 ? Candidate.Center.Y - Slope * Candidate.Center.X : Candidate.Center.X - Slope * Candidate.Center.Y;
         const auto Visit = [&](const FTerrainCollision::FEndpoint& Endpoint)
@@ -544,15 +556,24 @@ std::optional<FTerrainHit> QueryTerrainCollision(const FTerrainCollision& Terrai
         const auto& Endpoints = Terrain.Endpoints[Axis];
         if (bForward)
         {
-            for (const auto& Endpoint : Endpoints)
+            const auto First = std::lower_bound(Endpoints.begin(), Endpoints.end(), Start,
+                [](const FTerrainCollision::FEndpoint& Ep, const float Pos) { return Ep.Position < Pos; });
+            const auto Last = std::upper_bound(First, Endpoints.end(), Limit,
+                [](const float Pos, const FTerrainCollision::FEndpoint& Ep) { return Pos < Ep.Position; });
+            for (auto It = First; It != Last; ++It)
             {
-                Visit(Endpoint);
+                Visit(*It);
             }
         }
         else
         {
-            for (auto It = Endpoints.rbegin(); It != Endpoints.rend(); ++It)
+            const auto First = std::lower_bound(Endpoints.begin(), Endpoints.end(), Limit,
+                [](const FTerrainCollision::FEndpoint& Ep, const float Pos) { return Ep.Position < Pos; });
+            const auto Last = std::lower_bound(First, Endpoints.end(), Start,
+                [](const FTerrainCollision::FEndpoint& Ep, const float Pos) { return Ep.Position < Pos; });
+            for (auto It = Last; It != First;)
             {
+                --It;
                 Visit(*It);
             }
         }
@@ -657,6 +678,12 @@ std::optional<FCollisionPoint> IntersectCircles(const FCollisionCircle Moving, c
     constexpr double ContactSlack = 2.;
     const double DeltaX = double(Resting.Center.X) - Moving.Center.X;
     const double DeltaY = double(Resting.Center.Y) - Moving.Center.Y;
+    const double MaxReach = double(Moving.Radius) + Resting.Radius + ContactSlack + 1.;
+    if (std::abs(DeltaX) > MaxReach || std::abs(DeltaY) > MaxReach)
+    {
+        return std::nullopt;
+    }
+
     const float Distance = float(std::sqrt(DeltaX * DeltaX + DeltaY * DeltaY) - ContactSlack);
     if (double(Moving.Radius) + Resting.Radius < Distance || Distance == 0.f)
     {
@@ -687,9 +714,19 @@ bool IsLineClear(const FTerrainCollision& Terrain, const FCollisionPoint From, c
         return ((D1 > 0. && D2 < 0.) || (D1 < 0. && D2 > 0.)) && ((D3 > 0. && D4 < 0.) || (D3 < 0. && D4 > 0.));
     };
 
+    const float RayMinX = std::min(From.X, To.X);
+    const float RayMaxX = std::max(From.X, To.X);
+    const float RayMinY = std::min(From.Y, To.Y);
+    const float RayMaxY = std::max(From.Y, To.Y);
     for (const FStaticCollisionShape& Shape : Terrain.GetShapes())
     {
         if (Shape.bWater)
+        {
+            continue;
+        }
+
+        const FBounds Box = Bounds(Shape);
+        if (Box.Max.X < RayMinX || Box.Min.X > RayMaxX || Box.Max.Y < RayMinY || Box.Min.Y > RayMaxY)
         {
             continue;
         }

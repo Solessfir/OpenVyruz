@@ -4736,12 +4736,18 @@ void StepGenerators(FCombat& Combat, FLevel& Level, std::vector<FObjectBody>& Bo
         std::optional<FObjectBody> Product = Created ? CreateObjectBody(Level, *Created) : std::nullopt;
         if (!Product)
         {
+            if (Created)
+            {
+                Level.Objects[*Created].bRemoved = true;
+            }
+
             continue;
         }
 
         Product->Parent = GeneratorObject;
         if (const std::expected<void, std::string> Armed = ArmSeeker(Combat, Level, Level.Objects[*Created], *Product); !Armed)
         {
+            Level.Objects[*Created].bRemoved = true;
             continue;
         }
 
