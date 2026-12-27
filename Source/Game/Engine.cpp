@@ -478,6 +478,7 @@ EBounce Push(FPlayerState& Mover, const FMovementClass& MoverClass, const FPlaye
         const double Angle = std::atan(Y / X);
         return X < 0. ? Angle + double(Pi) : Angle;
     };
+
     const auto Project = [&](const FCollisionPoint Vector, const double Angle)
     {
         const double Length = std::cos(Angle - AngleFrom(Vector.X, Vector.Y)) * std::sqrt(double(Vector.X) * Vector.X + double(Vector.Y) * Vector.Y);
@@ -521,6 +522,7 @@ EBounce Push(FPlayerState& Mover, const FMovementClass& MoverClass, const FPlaye
         MoverOut = float(Shared - float(Elastic(Relative, MoverClass.Elasticity)) * TargetWeight);
         TargetOut = float(float(Elastic(Relative, Target.Class.Elasticity)) * MoverWeight + Shared);
     };
+
     Exchange(Along.X, Other.X, Mover.Velocity.X, Target.State.Velocity.X);
     Exchange(Along.Y, Other.Y, Mover.Velocity.Y, Target.State.Velocity.Y);
     Target.State.bPushed = true;
@@ -1161,6 +1163,7 @@ const FObjectBody* StepPlayer(FPlayerState& Player, const FMovementClass& Class,
         Struck.Velocity.X = float(double(Facing.X) * ImpactPush / double(Weight) + double(Struck.Velocity.X));
         Struck.Velocity.Y = float(double(Facing.Y) * ImpactPush / double(Weight) + double(Struck.Velocity.Y));
     };
+
     const auto Count = [](FMine& Mine, const bool bHunter) { ++(bHunter ? Mine.Hits : Mine.Misses); };
 
     // A mover that is not ammo itself sets off the mine it runs into (EngineUpdateObjects calls AmmoHit with its destroy flag). The mover's update ends there:
@@ -1315,6 +1318,7 @@ std::optional<FObjectBody> CreateObjectBody(const FLevel& Level, const size_t In
     {
         return Block ? ParseLevelFloat(Block->Find(Field)).value_or(0.f) : 0.f;
     };
+
     // An object without a bounding box never collides (object +0xb4 bit 1), but blasts and Destroy-around still wear it down when it has energy and is not Indestructible,
     // as Processors Chambers' weld seams (soudure), which set off their Small-Explosion in a chain.
     const bool bBoxless = Object.BoundingBoxSize <= 0;
@@ -1504,6 +1508,7 @@ const FPlayerTarget* NearestPlayer(const FObjectBody& Body, const FPlayerTargets
         const float Y = Player.State.Center.Y - Body.State.Center.Y;
         return std::pair(Player.State.bDying, X * X + Y * Y);
     };
+
     const auto Nearest = std::ranges::min_element(Players, {}, Squared);
     return Nearest != Players.end() ? &*Nearest : nullptr;
 }
@@ -2215,6 +2220,7 @@ FPlayerInventory CreateInventory(const FLevelObject& Player)
         const FLevelPropertyBlock* const Block = FindBlock(Properties, Kind);
         return Block ? ParseLevelFloat(Block->Find(Field)).value_or(0.f) : 0.f;
     };
+
     FPlayerInventory Inventory{
         .Energy = Value("Energy", "Initial"),
         .EnergyMax = Value("Energy", "Max"),
@@ -2958,6 +2964,7 @@ bool StepLift(FDoor& Door, FObjectBody& Body, const FLevel& Level, const std::ve
         return !Player.State.bInvisible && Lift.MinX <= Rider.MinX && Rider.MaxX <= Lift.MaxX && Lift.MinY <= Rider.MinY && Rider.MaxY <= Lift.MaxY &&
                !(Body.Reward < 0.f && PurseOf(Player).Money < -Body.Reward);
     };
+
     return bAccess && std::ranges::any_of(Players, Rides);
 }
 
@@ -5320,11 +5327,13 @@ void SelectPlayerWeapon(const FCombat& Combat, const size_t Slot, FPlayerInvento
             .Font = PanelScreenFont,
         }, EMessagePlacement::Replace);
     };
+
     const auto Upper = [](std::string Text)
     {
         std::ranges::transform(Text, Text.begin(), [](const char Character) { return char(std::toupper(uint8_t(Character))); });
         return Text;
     };
+
     // PlayerSelectWeapon lists the weapon only with HUD Green Info.
     if (!Combat.Details.bGreenInfo)
     {
@@ -5557,6 +5566,7 @@ bool OnSegment(const FObjectBody& Body, const FRouteWork& Work)
     {
         return End < Start ? End - Slack <= Value && Value <= Slack + Start : Start - Slack <= Value && Value <= Slack + End;
     };
+
     return Within(Body.State.Center.X, Work.SegmentStart.X, Work.SegmentEnd.X) && Within(Body.State.Center.Y, Work.SegmentStart.Y, Work.SegmentEnd.Y);
 }
 
@@ -5673,6 +5683,7 @@ void TurnActorBody(FPlayerState& State, FMovementClass& Class, FActor& Actor, co
         {
             return ((Pose - 1 + Delta) % PoseCount + PoseCount) % PoseCount + 1;
         };
+
         Actor.TopPose = Rotate(Actor.TopPose);
         Actor.TopTargetPose = Rotate(Actor.TopTargetPose);
     }
@@ -6477,6 +6488,7 @@ void StepTurrets(FCombat& Combat, const uint32_t StepMilliseconds, const FTerrai
                     const double Y = double(Candidate->State.Center.Y) - double(Body.State.Center.Y);
                     return float(X * X + Y * Y);
                 };
+
                 std::ranges::stable_sort(Candidates, {}, SquaredTo);
                 for (const FPlayerTarget* const Candidate : Candidates)
                 {
@@ -6744,6 +6756,7 @@ void StepOrbiters(FCombat& Combat, const FLevel& Level, const std::span<FObjectB
                 HostBody->bInvulnerable = bOn;
             }
         };
+
         if (0 < Orbiter.OnTimer)
         {
             Switch(true);
@@ -6846,6 +6859,7 @@ void StepProjectiles(FCombat& Combat, const uint32_t StepMilliseconds, const FTe
         const auto Near = std::ranges::find_if(Players, [&](const FPlayerTarget& Player) { return IsNearView(Point, Player.State.Position, Combat.ViewWidth); });
         return Near != Players.end() ? Near->State.Position : Players.empty() ? Point : Players.front().State.Position;
     };
+
     const float TimeScale = float(ReferenceStepMilliseconds / double(StepMilliseconds));
     constexpr FPlayerCommand Straight{ .Thrust = EPlayerThrust::Forward };
     // The trails age first, so the ones made this step start at zero. Flying debris moves as any launched object does without a command (object flag 0x8000),
@@ -7374,6 +7388,7 @@ void StepProjectiles(FCombat& Combat, const uint32_t StepMilliseconds, const FTe
                 const FLevelPropertyBlock* const Block = FindBlock(Object.Properties, Kind);
                 return Block ? ParseLevelFloat(Block->Find("Initial")).value_or(0.f) : 0.f;
             };
+
             Object.bWrecked = true;
             Body.Energy = Initial("Energy");
             Body.Shield = Initial("Shield");
@@ -8205,6 +8220,7 @@ std::expected<std::string, std::string> VerifyDifficultySwitch(FResourceArchive&
 
         return Values;
     };
+
     constexpr float StepTolerance = 1e-4f;
     const auto Close = [](const float A, const float B) { return std::abs(A - B) <= StepTolerance * std::max(1.f, std::abs(B)); };
     size_t Hunters = 0;
@@ -8520,6 +8536,7 @@ std::expected<std::string, std::string> VerifyCombat(FResourceArchive& Archive)
 
                 StepProjectiles(*Combat, StepMilliseconds, *Terrain, *Level, Bodies, Target, Messages);
             };
+
             Kill();
             if (!Level->Objects[TurretIndex].bWrecked || Level->Objects[TurretIndex].bRemoved)
             {

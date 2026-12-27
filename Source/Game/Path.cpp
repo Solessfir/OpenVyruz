@@ -165,6 +165,7 @@ private:
 
             return std::nullopt;
         };
+
         const auto& Axis = Endpoints[bAxisY ? 1 : 0];
         if (bForward)
         {

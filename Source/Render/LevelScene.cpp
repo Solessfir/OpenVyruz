@@ -512,6 +512,7 @@ FSpriteScale FrameScale(const Gaf::FAnimationFrame& Frame, const float Stretch)
     {
         return (Frame.EventFlags & Flags) != 0 ? float(double(Frame.EventValue) * Stretch * PercentToRatio) : Stretch;
     };
+
     return { .X = Scale(ScaleXFlags), .Y = Scale(ScaleYFlags) };
 }
 

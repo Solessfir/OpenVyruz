@@ -407,6 +407,7 @@ std::optional<std::string> EditText(GLFWwindow* const Window, FRenderer& Rendere
         Down.back() = glfwGetKey(Window, GLFW_KEY_RIGHT) == GLFW_PRESS;
         return Down;
     };
+
     WasDown = KeysDown();
     TypedCharacters.clear();
     const GLFWcharfun PreviousChar = glfwSetCharCallback(Window, [](GLFWwindow*, const unsigned int Character)
@@ -426,6 +427,7 @@ std::optional<std::string> EditText(GLFWwindow* const Window, FRenderer& Rendere
         Menu.Items[Item].Text = Shown.substr(Scroll, VisibleCharacters);
         Menu.Items[Item].Help = bTyped ? std::string(Localize("Press ENTER to validate : ")) + Text : "Edit your string.";
     };
+
     Refresh();
     const bool bOpen = ShowMenuUntil(Window, Renderer, Art, Sheets, Menu, Random, [&](const uint32_t Elapsed)
     {
@@ -679,6 +681,7 @@ void RunMusicMenu(GLFWwindow* const Window, FRenderer& Renderer, const FMenuArt&
         Menu.Items[SwitchItem] = { .Text = bOn ? "Music : ON" : "Music : OFF", .Help = bOn ? "Select to desactivate Music." : "Select to activate Music." };
         Menu.Items[VolumeItem] = { .Text = "Tune Music Volume", .Help = bOn ? "" : "Music is desactivated." };
     };
+
     Menu.Items.resize(5);
     AddBack(Menu);
     Update();
@@ -804,6 +807,7 @@ void RunAudioMenu(GLFWwindow* const Window, FRenderer& Renderer, const FMenuArt&
         Menu.Items[FrequencyItem].Text = Format("Frequency : %d Hz", Settings.SoundFormat.Rate);
         Menu.Items[ChannelsItem].Text = Settings.SoundFormat.bMono ? "Channels : Mono" : "Channels : Stereo";
     };
+
     Menu.Items = { { .Text = "Music" }, { .Text = "Sound FX, Voices" }, {}, {}, {} };
     AddBack(Menu);
     Update();
@@ -991,6 +995,7 @@ void RunControlMenu(GLFWwindow* const Window, FRenderer& Renderer, const FMenuAr
         constexpr size_t KeyboardPicture = 2;
         Menu.Picture = KeyboardPicture;
     };
+
     Update();
     std::optional<std::pair<int32_t, int32_t>> Cursor;
     for (std::optional<size_t> Item; !IsBack(Item = RunMenu(Window, Renderer, Art, Sheets, Menu, Random, Cursor), Menu);)
@@ -1103,6 +1108,7 @@ void RunNameMenu(GLFWwindow* const Window, FRenderer& Renderer, const FMenuArt& 
         Menu.Items = { { .Text = "Select player name", .Help = Help }, { .Text = "Add new name", .Help = Help }, { .Text = "Delete name", .Help = Help }, {}, {} };
         AddBack(Menu);
     };
+
     Update();
     std::optional<std::pair<int32_t, int32_t>> Cursor;
     for (std::optional<size_t> Item; !IsBack(Item = RunMenu(Window, Renderer, Art, Sheets, Menu, Random, Cursor), Menu);)
@@ -1172,6 +1178,7 @@ void RunUserMenu(GLFWwindow* const Window, FRenderer& Renderer, const FMenuArt& 
         };
         AddBack(Menu);
     };
+
     Update();
     std::optional<std::pair<int32_t, int32_t>> Cursor;
     for (std::optional<size_t> Item; !IsBack(Item = RunMenu(Window, Renderer, Art, Sheets, Menu, Random, Cursor), Menu);)
@@ -1365,6 +1372,7 @@ std::unique_ptr<FCoopLink> RunCoopLobby(GLFWwindow* const Window, FRenderer& Ren
             Menu.Items[FirstMemberItem + Member] = Member < Members.size() ? FMenuItem{ .Text = Members[Member].Name, .Help = Member == 0 ? "Hosting." : "Joined." } : FMenuItem{};
         }
     };
+
     std::optional<std::pair<int32_t, int32_t>> Cursor;
     for (;;)
     {
@@ -1389,6 +1397,7 @@ std::unique_ptr<FCoopLink> RunCoopLobby(GLFWwindow* const Window, FRenderer& Ren
                 Link->Poll();
                 return false;
             };
+
             const std::optional<size_t> Index = RunSessionMenu(Window, Renderer, Art, Sheets, Random, Saved);
             WorldUnderMenu = nullptr;
             if (Index)
@@ -1435,6 +1444,7 @@ std::unique_ptr<FCoopLink> RunCoopJoin(GLFWwindow* const Window, FRenderer& Rend
 
         Menu.Items[AddressItem] = { .Text = std::string(Localize("Address : ")) + Address, .Help = Problem.empty() ? std::string("Type the host's address, as 192.168.1.20.") : Problem };
     };
+
     std::optional<std::pair<int32_t, int32_t>> Cursor;
     for (;;)
     {
@@ -1586,6 +1596,7 @@ EMenuChoice RunMainMenu(GLFWwindow* const Window, FRenderer& Renderer, FResource
         return Saved.empty() ? std::string("No saved session.")
                              : Format("%d saved session%s available.", std::min(Saved.size(), ListedSessions), Plural, GetLanguage() == ELanguage::Russian ? Plural : "");
     };
+
     FMenu Menu{
         .Left = MenuLeft,
         .Top = MenuTop,

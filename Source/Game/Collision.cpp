@@ -222,6 +222,7 @@ std::expected<FTerrainCollision, std::string> BuildTerrainCollision(const FLevel
             Marker = bClear ? Marker & ~Mask : Marker | Mask;
         }
     };
+
     const auto Type = [&](int64_t X, int64_t Y, size_t Slot)
     {
         if (X < 0 || Y < 0 || static_cast<uint64_t>(X) >= Width || static_cast<uint64_t>(Y) >= Height)
@@ -335,6 +336,7 @@ std::expected<FTerrainCollision, std::string> BuildTerrainCollision(const FLevel
         const size_t Index = CellShapes[static_cast<size_t>(X) * Height + static_cast<size_t>(Y)];
         return Index != NoShape && !Generated[Index].bDisabled && !Generated[Index].Shape.bWater && Generated[Index].Marker == Marker ? Index : NoShape;
     };
+
     // MergeTerrainRectangles at 0041aa00 visits rows and columns in reverse.
     for (auto It = Generated.rbegin(); It != Generated.rend(); ++It)
     {
@@ -553,6 +555,7 @@ std::optional<FTerrainHit> QueryTerrainCollision(const FTerrainCollision& Terrai
                 Result = FTerrainHit{ .ShapeIndex = Endpoint.ShapeIndex, .Point = *Contact, .bWater = Shape.bWater };
             }
         };
+
         const auto& Endpoints = Terrain.Endpoints[Axis];
         if (bForward)
         {
@@ -705,6 +708,7 @@ bool IsLineClear(const FTerrainCollision& Terrain, const FCollisionPoint From, c
     {
         return (double(A.X) - double(Origin.X)) * (double(B.Y) - double(Origin.Y)) - (double(A.Y) - double(Origin.Y)) * (double(B.X) - double(Origin.X));
     };
+
     const auto Crosses = [&](const FCollisionPoint A, const FCollisionPoint B)
     {
         const double D1 = Cross(A, B, From);

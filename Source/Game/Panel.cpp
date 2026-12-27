@@ -411,6 +411,7 @@ std::vector<FHudSprite> FPanel::DrawHelp(const int ViewWidth, const int ViewHeig
                                                                : 0;
             return Base + Coordinate.Offset;
         };
+
         const auto DrawLabel = [&] { DrawText(Out, EHudSheet::Panel, HelpFont, Resolve(Label.At.X), Resolve(Label.At.Y), Localize(Label.Text), { .Alpha = HelpAlpha }, std::nullopt, &TextEnd); };
         const bool bFromText = Label.Leader.front().X.Origin == Text;
         if (bFromText)
@@ -623,6 +624,7 @@ void FPanel::PostWarnings(const FPanelValues& Values, FMessages& Messages) const
             .Font = ScreenFont,
         }, EMessagePlacement::Replace);
     };
+
     if (Mode >= TextMode && Values.bLocked)
     {
         Warn(LockWarningY, Localize("WARNING : YOU ARE LOCKED"));
@@ -654,6 +656,7 @@ std::vector<FHudSprite> FPanel::Draw(const FPanelValues& Values, const std::span
             const std::vector<Gaf::FFrame>& SheetBitmaps = GetBitmaps(Source.Sheet);
             return Bitmap != 0 && Bitmap <= SheetBitmaps.size() ? std::pair(SheetBitmaps[Bitmap - 1].Width, SheetBitmaps[Bitmap - 1].Height) : std::pair(0u, 0u);
         };
+
         const auto Stretched = [&](const size_t Slot, const float X, const float Y, const float ScaleX, const float ScaleY)
         {
             const size_t First = Out.size();
@@ -664,6 +667,7 @@ std::vector<FHudSprite> FPanel::Draw(const FPanelValues& Values, const std::span
                 Out[Index].ScaleY = ScaleY;
             }
         };
+
         const uint32_t BorderWidth = FrameSize(TopBorderSlot).first;
         const uint32_t BorderHeight = FrameSize(LeftBorderSlot).second;
         const float ScaleX = BorderWidth == 0 ? 1.f : float(ViewWidth) / float(BorderWidth);
@@ -702,6 +706,7 @@ std::vector<FHudSprite> FPanel::Draw(const FPanelValues& Values, const std::span
             const uint32_t Width = Bitmap != 0 && Bitmap <= Bitmaps.size() ? Bitmaps[Bitmap - 1].Width : 0;
             return uint32_t(std::clamp(BarColumn(Width, Value, Max) + 1, 0, int32_t(Width)));
         };
+
         DrawSlot(Out, ShieldBarSlot, Centre, Top, CurrentFrame, BarColumns(ShieldBarSlot, Values.Shield, Values.ShieldMax));
         DrawSlot(Out, EnergyBarSlot, Centre, Top, CurrentFrame, BarColumns(EnergyBarSlot, Values.Energy, Values.EnergyMax));
     }

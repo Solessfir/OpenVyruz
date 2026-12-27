@@ -443,6 +443,7 @@ bool Sound::FMixer::Open(const FOutputFormat& InFormat)
     {
         Mix(*static_cast<FMixer*>(Output->pUserData), static_cast<float*>(Frames), FrameCount);
     };
+
     if (ma_device_init(nullptr, &Config, &Device->Device) != MA_SUCCESS)
     {
         Device.reset();
@@ -698,6 +699,7 @@ void Sound::FMixer::Mix(FMixer& Mixer, float* const Output, const uint32_t Frame
             {
                 return Sample.Data[Index * Sample.ChannelCount + std::min(Side, Sample.ChannelCount - 1)];
             };
+
             float Left = At(First, 0) + (At(Next, 0) - At(First, 0)) * Blend;
             float Right = At(First, 1) + (At(Next, 1) - At(First, 1)) * Blend;
             if (bFilter)

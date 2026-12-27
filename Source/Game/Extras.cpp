@@ -194,6 +194,7 @@ void ShowNetworkFailure(GLFWwindow* const Window, FRenderer& Renderer, const FPa
             {
                 Panel.DrawMessage(Sprites, Message, X, Y, Text);
             };
+
             Messages.Update(Step, 0, 0, &Draw);
             for (const FHudSprite& Hud : Sprites)
             {

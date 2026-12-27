@@ -72,6 +72,7 @@ std::optional<std::vector<uint8_t>> EncodePng(const FImage& Image)
         const auto* const First = static_cast<const uint8_t*>(Data);
         Out.insert(Out.end(), First, First + Size);
     };
+
     if (Image.Width == 0 || Image.Height == 0 ||
         stbi_write_png_to_func(Append, &Bytes, int(Image.Width), int(Image.Height), int(RgbaChannels), Image.Pixels.data(), int(Image.Width * RgbaChannels)) == 0)
     {

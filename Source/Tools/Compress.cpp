@@ -536,6 +536,7 @@ FResult<std::vector<Gaf::FFrame>> BitmapsFromSheets(const std::span<const uint8_
 
         return std::nullopt;
     };
+
     for (const FJsonValue& Font : Document["Fonts"].Elements)
     {
         if (const std::optional<std::string> Error = ReadPage(Font))
@@ -820,6 +821,7 @@ FResult<FLevelFiles> RebuildLevel(FResourceArchive& Source, const std::string& L
         const auto Found = std::ranges::find(Properties, Name, &std::pair<std::string, std::string>::first);
         return Found == Properties.end() ? std::string() : Found->second;
     };
+
     const uint32_t ExtentX = uint32_t(std::strtoul(Property("WorldExtentX").c_str(), nullptr, 10));
     const uint32_t ExtentY = uint32_t(std::strtoul(Property("WorldExtentY").c_str(), nullptr, 10));
     const uint32_t Width = Unsigned((*Map)["width"]);
@@ -872,6 +874,7 @@ FResult<FLevelFiles> RebuildLevel(FResourceArchive& Source, const std::string& L
         const auto* const Bytes = reinterpret_cast<const uint8_t*>(&Value);
         Target.insert(Target.end(), Bytes, Bytes + sizeof(Value));
     };
+
     AppendStruct(Cells, F3diHeader{ .WorldExtentX = uint16_t(ExtentX), .WorldExtentY = uint16_t(ExtentY) });
     for (uint32_t X = 0; X < Width; ++X)
     {
@@ -1010,6 +1013,7 @@ std::optional<FBytes> RecordingFromJson(const std::span<const uint8_t> Json)
         const auto* const Bytes = reinterpret_cast<const uint8_t*>(&Value);
         Out.insert(Out.end(), Bytes, Bytes + sizeof(Value));
     };
+
     Append(uint32_t(Records.size()));
     for (const FJsonValue& Record : Records)
     {
@@ -1097,6 +1101,7 @@ FPackResult PackArchive(const fs::path& Extracted, const FJsonValue& Archive, co
         {
             return Bytes ? FResult<FBytes>(std::move(*Bytes)) : std::unexpected(std::format("{} cannot be converted back", Made.front().Path.string()));
         };
+
         if (bConvertible && Kind == "wav")
         {
             Rebuilt = Made.front().Bytes;
@@ -1215,6 +1220,7 @@ std::string CompareGaf(const std::span<const uint8_t> A, const std::span<const u
         HeadY.DataOffset = X.Head.DataOffset;
         return X.Tag == Y.Tag && std::memcmp(&X.Head, &HeadY, sizeof(HeadY)) == 0 && (X.Tag == Gaf::Tag("SMP_") || X.Slots == Y.Slots);
     };
+
     if (!EntriesA || !EntriesB || !std::ranges::equal(*EntriesA, *EntriesB, SameEntry))
     {
         return "entries";
@@ -1235,10 +1241,12 @@ std::string CompareGaf(const std::span<const uint8_t> A, const std::span<const u
         return X.BitmapIndex == Y.BitmapIndex && X.OffsetX == Y.OffsetX && X.OffsetY == Y.OffsetY && X.DrawFlags == Y.DrawFlags && X.bMirrorX == Y.bMirrorX &&
                X.bMirrorY == Y.bMirrorY && X.EventFlags == Y.EventFlags && X.EventValue == Y.EventValue && X.Duration == Y.Duration;
     };
+
     const auto SameAnimation = [&](const Gaf::FAnimation& X, const Gaf::FAnimation& Y)
     {
         return X.Name == Y.Name && X.LoopStart == Y.LoopStart && X.Flags == Y.Flags && std::ranges::equal(X.Frames, Y.Frames, SameFrame);
     };
+
     if (AnimationsA.has_value() != AnimationsB.has_value() || (AnimationsA && !std::ranges::equal(*AnimationsA, *AnimationsB, SameAnimation)))
     {
         return "animations";
@@ -1263,6 +1271,7 @@ std::string CompareGaf(const std::span<const uint8_t> A, const std::span<const u
                    return SameLayer(P.Base, Q.Base) && SameLayer(P.Overlay, Q.Overlay);
                });
     };
+
     if (FontsA.has_value() != FontsB.has_value() || (FontsA && !std::ranges::equal(*FontsA, *FontsB, SameFont)))
     {
 
@@ -1286,6 +1295,7 @@ std::string CompareLevel(FResourceArchive& ArchiveA, FResourceArchive& ArchiveB,
     {
         return X.ClassName == Y.ClassName && X.X == Y.X && X.Y == Y.Y && SameBlocks(X.Properties, Y.Properties) && X.CarriedNames == Y.CarriedNames;
     };
+
     const auto SamePath = [](const FPatrolPath& X, const FPatrolPath& Y) { return X.Id == Y.Id && X.Points == Y.Points; };
     const std::pair<bool, std::string_view> Checks[] = {
         { A->Name == B->Name && A->Id == B->Id && A->GraphicsName == B->GraphicsName, "header" },

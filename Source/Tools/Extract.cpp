@@ -170,11 +170,13 @@ std::vector<uint8_t> EncodeWav(const Sound::FSample& Sample)
             Out.push_back(uint8_t(Value >> Shift));
         }
     };
+
     const auto U16 = [&](const uint16_t Value)
     {
         Out.push_back(uint8_t(Value));
         Out.push_back(uint8_t(Value >> 8));
     };
+
     Text("RIFF");
     U32(HeaderSize + DataSize);
     Text("WAVEfmt ");
@@ -877,6 +879,7 @@ bool ExportLevel(FExtractor& Extractor, const std::vector<FManifestEntry*>& Entr
 
         return false;
     };
+
     const std::expected<FLevel, std::string> Level = LoadLevel(Archive, LevelPath);
     if (!Level)
     {
@@ -1009,6 +1012,7 @@ bool ExportLevel(FExtractor& Extractor, const std::vector<FManifestEntry*>& Entr
         Json.Key("objects");
         Json.BeginArray();
     };
+
     const auto EndGroup = [&]
     {
         Json.EndArray();

@@ -227,6 +227,7 @@ std::vector<FHudSprite> DrawScores(const FMenuArt& Art, const FScoreTable& Table
         const std::vector<FHudSprite> Glyphs = Art.DrawLine(ScoreFont, Text, X, Y, Color);
         Out.insert(Out.end(), Glyphs.begin(), Glyphs.end());
     };
+
     for (size_t Column = 0; Column < Columns.size(); ++Column)
     {
         Cell(Column, HeaderY + Columns[Column].HeaderOffsetY, Localize(Columns[Column].Title), { .Diffuse = HeaderDiffuse, .Specular = Columns[Column].HeaderSpecular });

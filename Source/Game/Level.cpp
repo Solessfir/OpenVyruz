@@ -775,6 +775,7 @@ std::expected<FLevelObject, std::string> BuildObject(const std::vector<std::stri
         const std::string_view Value = Properties.Find(Field);
         return Value.empty() ? std::optional<int>(0) : ParseInt(Value);
     };
+
     const std::optional<int> GafIndex = ParseAnimationIndex(Properties.Find("GAF-index"));
     const std::optional<int> ShadowIndex = ParseAnimationIndex(Properties.Find("Shadow-index"));
     const std::optional<int> BoundingBoxSize = IntegerProperty("Bounding-box-size");

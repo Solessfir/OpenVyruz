@@ -359,6 +359,7 @@ std::string FormatSessionObjects(const FLevel& Level, const std::span<const FObj
     {
         return Index == Player.ObjectIndex ? std::pair(Player.X, Player.Y) : std::pair(Level.Objects[Index].X, Level.Objects[Index].Y);
     };
+
     std::vector<size_t> Order;
     for (size_t Index = 0; Index < Level.Objects.size(); ++Index)
     {
@@ -608,6 +609,7 @@ std::optional<FSession> ParseLastText(const std::string_view Text)
         const auto [End, Error] = std::from_chars(Value.data(), Value.data() + Value.size(), Out);
         return Error == std::errc() && End == Value.data() + Value.size();
     };
+
     FSession Session;
     int Clock = 0;
     int Slot = 0;
@@ -957,6 +959,7 @@ std::expected<std::string, std::string> VerifySessions(FResourceArchive& Archive
             std::ranges::sort(Result);
             return Result;
         };
+
         if (!ReadDoors || Blocks(FormatSessionObjects(*Read, ReadBodies, *ReadDoors, Again, DifficultyLevel)) != Blocks(Text))
         {
             return std::unexpected(std::format("{}: the loaded session writes differently", LevelPath));
@@ -1011,6 +1014,7 @@ std::expected<std::string, std::string> VerifySessions(FResourceArchive& Archive
 
         return Saves;
     };
+
     FPlayerInventory Poor{ .Energy = 1.f };
     FPlayerInventory Rich{ .Energy = 1.f, .Money = Cost };
     const std::vector<uint32_t> PoorSaves = Stand(Poor);
