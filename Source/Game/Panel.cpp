@@ -86,7 +86,7 @@ constexpr float ScreenAlpha = float(0x80) / 255.f;
 
 bool ShieldLow(const FPanelValues& Values)
 {
-    return Values.ShieldMax != 0.f && Values.Shield / Values.ShieldMax <= ShieldLowRatio;
+    return Values.Energy > 0.f && Values.ShieldMax != 0.f && Values.Shield / Values.ShieldMax <= ShieldLowRatio;
 }
 
 // The x87 multiply-then-divide of a bar, truncated by __ftol.

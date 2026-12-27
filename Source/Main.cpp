@@ -7663,12 +7663,16 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
         }
 
         // ShieldAlarmUpdate (0043e370), each frame: with the panel in mode 0 or 1 and the shield at 1% or less, shield-alarm.wav sounds once a second and, with HUD Green Info, "DANGER : SHIELD IS LOW" stays up at 100, 100; the other modes show the bars' own warning.
-        if (Player && Panel && !DeathTimer && Panel->GetMode() <= 1)
+        constexpr int32_t ShieldNoteX = 100;
+        constexpr int32_t ShieldNoteY = 100;
+        if (Local.DownTimer)
+        {
+            Messages.RemoveAt(ShieldNoteX, ShieldNoteY);
+        }
+        else if (Player && Panel && !DeathTimer && Panel->GetMode() <= 1)
         {
             constexpr float AlarmRatio = 0.01f;
             constexpr int32_t AlarmPeriodMilliseconds = 1000;
-            constexpr int32_t ShieldNoteX = 100;
-            constexpr int32_t ShieldNoteY = 100;
             constexpr uint32_t ShieldNoteLifeMilliseconds = 2000;
             constexpr uint32_t PanelScreenFont = 3;
             ShieldAlarmTimer -= int32_t(DrawStepMilliseconds);
