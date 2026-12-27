@@ -1658,7 +1658,7 @@ const std::array<int32_t, 3>& FRenderer::GetUserGamma() const
     return UserGamma;
 }
 
-std::string FRenderer::GetDeviceName() const
+const std::string& FRenderer::GetDeviceName() const
 {
     return CachedDeviceName;
 }
