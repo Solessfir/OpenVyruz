@@ -12,6 +12,7 @@
 #include <limits>
 #include <optional>
 #include <ranges>
+#include <thread>
 #include <unordered_map>
 
 namespace
@@ -516,15 +517,10 @@ std::expected<void, std::string> Load3di(FResourceArchive& Archive, const std::s
 }
 
 // LevelLoad3dg at 0041eae0 loads the .3DG through the generic GAF loader (GafLoad at 00453960): BLK_ bitmaps and the MAP_ grid.
-std::expected<void, std::string> Load3dg(FResourceArchive& Archive, const std::string& Path, FLevel& Level)
+std::expected<void, std::string> Decode3dg(const std::span<const uint8_t> File, const std::string& Path, FLevel& Level)
 {
-    const std::optional<std::vector<uint8_t>> File = Archive.Read(Path);
-    if (!File)
-    {
-        return std::unexpected(std::format("{} missing", Path));
-    }
-    const std::optional<Gaf::FSlots> BlockSlots = Gaf::ReadEntrySlots(*File, Gaf::Tag("BLK_"));
-    const std::optional<Gaf::FSlots> MapSlots = Gaf::ReadEntrySlots(*File, Gaf::Tag("MAP_"));
+    const std::optional<Gaf::FSlots> BlockSlots = Gaf::ReadEntrySlots(File, Gaf::Tag("BLK_"));
+    const std::optional<Gaf::FSlots> MapSlots = Gaf::ReadEntrySlots(File, Gaf::Tag("MAP_"));
     if (!BlockSlots || !MapSlots)
     {
         return std::unexpected(std::format("{}: bad GAF structure", Path));
@@ -829,6 +825,21 @@ std::expected<FLevel, std::string> LoadLevel(FResourceArchive& Archive, const st
         Level.DifficultyLevel = ParseInt(Objects->Find("DIFFICULTY-LEVEL"));
     }
 
+    // LevelGet3dgPath at 0041ebe0 prefers the .3DO 3DG-FILENAME, relative to the zone folder.
+    // Decode the large .3DG terrain GAF on a background thread while the main thread parses .3dc classes, objects and .3dp paths.
+    const std::string_view GraphicsName = Objects->Find("3DG-FILENAME");
+    const std::string GraphicsPath = GraphicsName.empty() ? Base + ".3dg" : std::format("{}\\{}", Zone, GraphicsName);
+    Level.GraphicsName = GraphicsName.empty() ? Base.substr(Separator + 1) + ".3dg" : std::string(GraphicsName);
+    const std::optional<std::vector<uint8_t>> File3dg = Archive.Read(GraphicsPath);
+    if (!File3dg)
+    {
+        return std::unexpected(std::format("{} missing", GraphicsPath));
+    }
+
+    FLevel Level3dg;
+    std::expected<void, std::string> Result3dg;
+    std::jthread Thread3dg([&] { Result3dg = Decode3dg(*File3dg, GraphicsPath, Level3dg); });
+
     FClassLibrary Classes;
     const std::vector<std::string> ArchiveNames = Archive.GetNames();
     const std::string CommonPrefix = "common\\";
@@ -980,14 +991,18 @@ std::expected<FLevel, std::string> LoadLevel(FResourceArchive& Archive, const st
         }
     }
 
-    // LevelGet3dgPath at 0041ebe0 prefers the .3DO 3DG-FILENAME, relative to the zone folder.
-    const std::string_view GraphicsName = Objects->Find("3DG-FILENAME");
-    const std::string GraphicsPath = GraphicsName.empty() ? Base + ".3dg" : std::format("{}\\{}", Zone, GraphicsName);
-    Level.GraphicsName = GraphicsName.empty() ? Base.substr(Separator + 1) + ".3dg" : std::string(GraphicsName);
-    if (std::expected<void, std::string> Result = Load3dg(Archive, GraphicsPath, Level); !Result)
+    Thread3dg.join();
+    if (!Result3dg)
     {
-        return std::unexpected(Result.error());
+        return std::unexpected(Result3dg.error());
     }
+
+    Level.Blocks = std::move(Level3dg.Blocks);
+    Level.BlockDepths = std::move(Level3dg.BlockDepths);
+    Level.LayerCount = Level3dg.LayerCount;
+    Level.GridWidth = Level3dg.GridWidth;
+    Level.GridHeight = Level3dg.GridHeight;
+    Level.Map = std::move(Level3dg.Map);
     if (Level.GridWidth != GridWidthFromExtent(Level.WorldExtentX) || Level.GridHeight != GridHeightFromExtent(Level.WorldExtentY))
     {
         return std::unexpected(std::format("{}: MAP_ grid {}x{} does not match .3DI extents", GraphicsPath, Level.GridWidth, Level.GridHeight));

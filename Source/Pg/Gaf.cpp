@@ -254,55 +254,57 @@ std::optional<std::vector<uint8_t>> Gaf::LzssDecode(const std::span<const uint8_
     std::memset(Ring.data(), RingFill, RingStart);
     uint32_t RingPos = RingStart;
 
-    std::vector<uint8_t> Output;
-    Output.reserve(OutputSize);
-    size_t In = 0;
+    std::vector<uint8_t> Output(OutputSize);
+    uint8_t* Out = Output.data();
+    uint8_t* const OutEnd = Out + OutputSize;
+    const uint8_t* In = Input.data();
+    const uint8_t* const InEnd = In + Input.size();
     uint32_t Flags = 0;
-    while (Output.size() < OutputSize)
+    while (Out < OutEnd)
     {
         Flags >>= 1;
         if ((Flags & ControlExhausted) == 0)
         {
-            if (In >= Input.size())
+            if (In >= InEnd)
             {
                 break;
             }
-            Flags = Input[In++] | ControlMarker;
+            Flags = *In++ | ControlMarker;
         }
 
         if (Flags & 1)
         {
-            if (In >= Input.size())
+            if (In >= InEnd)
             {
                 break;
             }
-            const uint8_t Byte = Input[In++];
-            Output.push_back(Byte);
+            const uint8_t Byte = *In++;
+            *Out++ = Byte;
             Ring[RingPos] = Byte;
             RingPos = (RingPos + 1) & (RingSize - 1);
         }
         else
         {
-            if (In + 1 >= Input.size())
+            if (In + 1 >= InEnd)
             {
                 break;
             }
-            const uint8_t Low = Input[In++];
-            const uint8_t High = Input[In++];
+            const uint8_t Low = *In++;
+            const uint8_t High = *In++;
             uint32_t MatchPos = Low | (High & MatchOffsetHighMask) << 4;
             const uint32_t MatchLength = (High & MatchLengthMask) + MinMatchLength;
-            for (uint32_t Index = 0; Index < MatchLength && Output.size() < OutputSize; ++Index)
+            for (uint32_t Index = 0; Index < MatchLength && Out < OutEnd; ++Index)
             {
                 const uint8_t Byte = Ring[MatchPos & (RingSize - 1)];
                 ++MatchPos;
-                Output.push_back(Byte);
+                *Out++ = Byte;
                 Ring[RingPos] = Byte;
                 RingPos = (RingPos + 1) & (RingSize - 1);
             }
         }
     }
 
-    if (Output.size() != OutputSize)
+    if (Out != OutEnd)
     {
         return std::nullopt;
     }
