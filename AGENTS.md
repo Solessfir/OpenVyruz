@@ -30,7 +30,7 @@ OpenVyruz is a functional (non-matching) reimplementation of `Vyruz.exe` 1.31.01
 - All original data is untrusted input: bounds-check every offset and size read from a file before use.
 - No magic numbers. Declare on-disk layouts as plain structs with a `static_assert` on their size and read them with `ReadStruct` (`Source/Pg/Binary.h`) instead of hand-written byte offsets. Give every other constant (sizes, masks, slot indices) a named `constexpr`, derived from related constants where possible.
 - Use designated initializers for descriptors and aggregates with more than one field. End multi-line braced lists with a trailing comma.
-- Always brace `if`/`else`/`for`/`while` bodies. Blank line after a closing brace of a control block unless the next line closes the scope.
+- Always brace `if`/`else`/`for`/`while` bodies. Blank line after a closing brace of a control block unless the next line closes the scope. Indent `case`/`default` labels one level inside `switch`.
 - Float literals without trailing zeros: `1.f`, `0.5f`.
 - Mark member functions `const` when they leave observable state unchanged. Declare member functions before data members, public then private.
 - Keep headers self-contained and third-party types out of public APIs where practical.

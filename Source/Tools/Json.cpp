@@ -186,50 +186,50 @@ private:
             Character = Text[Position++];
             switch (Character)
             {
-            case 'n':
-                Out += '\n';
-                break;
-            case 'r':
-                Out += '\r';
-                break;
-            case 't':
-                Out += '\t';
-                break;
-            case 'b':
-                Out += '\b';
-                break;
-            case 'f':
-                Out += '\f';
-                break;
-            case 'u':
-            {
-                constexpr size_t HexDigits = 4;
-                constexpr int Hex = 16;
-                uint32_t Code = 0;
-                if (Position + HexDigits > Text.size() ||
-                    std::from_chars(Text.data() + Position, Text.data() + Position + HexDigits, Code, Hex).ptr != Text.data() + Position + HexDigits)
+                case 'n':
+                    Out += '\n';
+                    break;
+                case 'r':
+                    Out += '\r';
+                    break;
+                case 't':
+                    Out += '\t';
+                    break;
+                case 'b':
+                    Out += '\b';
+                    break;
+                case 'f':
+                    Out += '\f';
+                    break;
+                case 'u':
                 {
-                    return std::nullopt;
-                }
+                    constexpr size_t HexDigits = 4;
+                    constexpr int Hex = 16;
+                    uint32_t Code = 0;
+                    if (Position + HexDigits > Text.size() ||
+                        std::from_chars(Text.data() + Position, Text.data() + Position + HexDigits, Code, Hex).ptr != Text.data() + Position + HexDigits)
+                    {
+                        return std::nullopt;
+                    }
 
-                Position += HexDigits;
-                if (Code < 0x80)
-                {
-                    Out += char(Code);
-                }
-                else if (Code < 0x800)
-                {
-                    Out += char(0xC0 | Code >> 6);
-                    Out += char(0x80 | (Code & 0x3F));
-                }
-                else
-                {
-                    Out += char(0xE0 | Code >> 12);
-                    Out += char(0x80 | (Code >> 6 & 0x3F));
-                    Out += char(0x80 | (Code & 0x3F));
-                }
+                    Position += HexDigits;
+                    if (Code < 0x80)
+                    {
+                        Out += char(Code);
+                    }
+                    else if (Code < 0x800)
+                    {
+                        Out += char(0xC0 | Code >> 6);
+                        Out += char(0x80 | (Code & 0x3F));
+                    }
+                    else
+                    {
+                        Out += char(0xE0 | Code >> 12);
+                        Out += char(0x80 | (Code >> 6 & 0x3F));
+                        Out += char(0x80 | (Code & 0x3F));
+                    }
 
-                break;
+                    break;
             }
             default:
                 Out += Character;
