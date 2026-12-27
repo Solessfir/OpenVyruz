@@ -12,6 +12,8 @@ namespace Net
 namespace
 {
 constexpr size_t ChannelCount = 2;
+// Spare ENet peer slots past MaxPeers so a full host can accept a latecomer long enough to send Refused.
+constexpr size_t RefusalPeerSlots = 4;
 // How long Close waits for the goodbyes to go out.
 constexpr uint32_t CloseMilliseconds = 200;
 
@@ -90,7 +92,7 @@ bool FEndpoint::Host(const uint16_t Port)
     ENetAddress Address{};
     Address.host = ENET_HOST_ANY;
     Address.port = Port;
-    State->Host = enet_host_create(&Address, MaxPeers, ChannelCount, 0, 0);
+    State->Host = enet_host_create(&Address, MaxPeers + RefusalPeerSlots, ChannelCount, 0, 0);
     State->bHost = State->Host != nullptr;
     if (!State->Host)
     {
@@ -212,6 +214,15 @@ void FEndpoint::SendToAll(const std::span<const uint8_t> Bytes, const EChannel C
     if (ENetPacket* const Packet = enet_packet_create(Bytes.data(), Bytes.size(), PacketFlags(Channel)))
     {
         enet_host_broadcast(State->Host, uint8_t(Channel), Packet);
+    }
+}
+
+void FEndpoint::Disconnect(const uint32_t Peer)
+{
+    ENetPeer* const Target = State->Host ? State->PeerOf(Peer) : nullptr;
+    if (Target)
+    {
+        enet_peer_disconnect_later(Target, 0);
     }
 }
 

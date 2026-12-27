@@ -205,6 +205,7 @@ void FCoopLink::Receive(const uint32_t Peer, const std::span<const uint8_t> Byte
             Refusal.Put(EMessage::Refused);
             Refusal.Put(Reason);
             Endpoint.Send(Peer, Refusal.Data(), Net::EChannel::Reliable);
+            Endpoint.Disconnect(Peer);
         };
         const uint32_t Version = Reader.Get<uint32_t>();
         if (!bHost || !Reader.IsGood() || SlotOf(Peer))

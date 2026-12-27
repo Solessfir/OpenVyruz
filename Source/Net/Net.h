@@ -55,6 +55,8 @@ public:
     std::vector<FEvent> Poll();
     void Send(uint32_t Peer, std::span<const uint8_t> Bytes, EChannel Channel);
     void SendToAll(std::span<const uint8_t> Bytes, EChannel Channel);
+    // Disconnects one peer once its queued packets have gone out.
+    void Disconnect(uint32_t Peer);
     // Sends what is queued and closes every connection.
     void Close();
 
