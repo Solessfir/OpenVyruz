@@ -15,7 +15,9 @@ if not exist "%PREMAKE%" (
         "Invoke-WebRequest 'https://github.com/premake/premake-core/releases/download/v5.0.0-beta8/premake-5.0.0-beta8-windows.zip' -OutFile $Zip;" ^
         "$Stream = [IO.File]::OpenRead($Zip); $Hash = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($Stream)).Replace('-', ''); $Stream.Close();" ^
         "if ($Hash -ne 'E64CE2ED8778E0098F63674CCA61FE33941B5F0C8D9A4AFD651152BDEA3758AB') { throw 'Premake archive hash mismatch' };" ^
-        "Expand-Archive $Zip -DestinationPath '%PREMAKE_DIR%' -Force; Remove-Item $Zip" || exit /b 1
+        "Add-Type -AssemblyName System.IO.Compression.FileSystem;" ^
+        "if (Test-Path '%PREMAKE_DIR%') { Remove-Item '%PREMAKE_DIR%' -Recurse -Force };" ^
+        "[IO.Compression.ZipFile]::ExtractToDirectory($Zip, '%PREMAKE_DIR%'); Remove-Item $Zip" || exit /b 1
 )
 
 rem An installed Vulkan SDK is used when VULKAN_SDK names one; otherwise the pinned SDK is downloaded into External\VulkanSDK.
