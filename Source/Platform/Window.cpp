@@ -157,6 +157,7 @@ void PollEvents(GLFWwindow* const Window)
         return !glfwWindowShouldClose(Window)
             && (glfwGetWindowAttrib(Window, GLFW_ICONIFIED) != 0 || (bFocusedOnce && glfwGetWindowAttrib(Window, GLFW_FOCUSED) == 0));
     };
+
     if (!IsInactive())
     {
         if (bCursorToCapture)

@@ -192,6 +192,7 @@ std::optional<bool> Confirm(GLFWwindow* const Window, FRenderer& Renderer, const
         .TitleFont = TitleFont,
         .DefaultItem = Gaps + DefaultItem,
     };
+
     Menu.Items.resize(Gaps);
     Menu.Items.push_back({ .Text = std::move(Yes) });
     Menu.Items.push_back({ .Text = std::move(No) });
@@ -237,6 +238,7 @@ std::optional<size_t> RunSessionMenu(GLFWwindow* const Window, FRenderer& Render
         .HighlightFont = HighlightFont,
         .ItemFont = ItemFont,
     };
+
     for (const FSession& Session : Settings | std::views::take(MaxSessions))
     {
         Menu.Items.push_back({
@@ -278,6 +280,7 @@ std::optional<size_t> RunSessionMenu(GLFWwindow* const Window, FRenderer& Render
             Renderer.DrawSprite(ThumbnailSheet, *ThumbnailOf[*State.UnderCursor], ThumbnailX, ThumbnailY);
         }
     });
+
     return Item && *Item < std::min(Settings.size(), MaxSessions) ? Item : std::nullopt;
 }
 
@@ -412,6 +415,7 @@ std::optional<std::string> EditText(GLFWwindow* const Window, FRenderer& Rendere
             TypedCharacters += char(Character);
         }
     });
+
     const auto Refresh = [&]
     {
         const std::string Shown = std::string(Prefix) + Text.substr(0, Caret) + CaretGlyph + Text.substr(Caret);
@@ -494,6 +498,7 @@ std::optional<std::string> EditText(GLFWwindow* const Window, FRenderer& Rendere
         Refresh();
         return bCancelled || Result.has_value();
     });
+
     glfwSetCharCallback(Window, PreviousChar);
     return bOpen && Result && *Result != Old ? Result : std::nullopt;
 }
@@ -520,6 +525,7 @@ std::optional<int32_t> RunSlider(GLFWwindow* const Window, FRenderer& Renderer, 
             Last = State.SliderValue;
             Apply(Last);
         });
+
         Menu.SliderValue = Last;
     } while (Item && !IsBack(Item, Menu));
 
@@ -536,6 +542,7 @@ void RunDetailsCustomMenu(GLFWwindow* const Window, FRenderer& Renderer, const F
         bool FVideoDetails::* Field = nullptr;
         bool bInverted = false;
     };
+
     constexpr std::array Details{
         FDetailItem{ .Name = "Shadow", .Field = &FVideoDetails::bShadows },
         FDetailItem{ .Name = "Ground/Smoke details", .Field = &FVideoDetails::bLowDetails, .bInverted = true },
@@ -545,6 +552,7 @@ void RunDetailsCustomMenu(GLFWwindow* const Window, FRenderer& Renderer, const F
         FDetailItem{ .Name = "TV Borders", .Field = &FVideoDetails::bTvBorders },
         FDetailItem{ .Name = "Gamma FX", .Field = &FVideoDetails::bGammaFx },
     };
+
     FMenu Menu = OptionsList("/Video/Details", "/Custom");
     for (const FDetailItem& Detail : Details)
     {
@@ -577,6 +585,7 @@ void RunDetailsMenu(GLFWwindow* const Window, FRenderer& Renderer, const FMenuAr
         LowItem,
         CustomItem,
     };
+
     FMenu Menu = OptionsMenu("/Video", "/Details");
     Menu.Items = { { .Text = "High", .Help = DetailsHelp(Settings) }, { .Text = "Low", .Help = DetailsHelp(Settings) }, { .Text = "Custom" }, {}, {} };
     AddBack(Menu);
@@ -607,6 +616,7 @@ void RunVideoMenu(GLFWwindow* const Window, FRenderer& Renderer, const FMenuArt&
         DetailsItem,
         GammaItem = 4,
     };
+
     FMenu Menu = OptionsMenu({}, "/Video");
     Menu.Items = {
         { .Text = "Details Options", .Help = DetailsHelp(Settings) },
@@ -615,6 +625,7 @@ void RunVideoMenu(GLFWwindow* const Window, FRenderer& Renderer, const FMenuArt&
         { .Text = std::format("{} x {} x {} bits", int32_t(ScreenWidth), int32_t(ScreenHeight), Settings.VideoMode[2]) },
         { .Text = "Gamma Correction" },
     };
+
     AddBack(Menu);
     std::optional<std::pair<int32_t, int32_t>> Cursor;
     for (std::optional<size_t> Item; !IsBack(Item = RunMenu(Window, Renderer, Art, Sheets, Menu, Random, Cursor), Menu);)
@@ -639,6 +650,7 @@ void RunVideoMenu(GLFWwindow* const Window, FRenderer& Renderer, const FMenuArt&
                     Renderer.SetGamma({ Ramp[0] + Change, Ramp[1] + Change, Ramp[2] + Change });
                 }
             });
+
             Settings.Gamma = Renderer.GetGamma();
             Renderer.SetUserGamma(Settings.Gamma);
         }
@@ -668,6 +680,7 @@ void RunMusicMenu(GLFWwindow* const Window, FRenderer& Renderer, const FMenuArt&
         SwitchItem,
         VolumeItem,
     };
+
     FMenu Menu = OptionsMenu("/Audio", "/Music");
     const auto Update = [&]
     {
@@ -731,6 +744,7 @@ void RunEffectsMenu(GLFWwindow* const Window, FRenderer& Renderer, const FMenuAr
         VoicesVolumeItem,
         VoiceTypeItem,
     };
+
     constexpr std::string_view EffectsRemoved = "Sound FX are removed.";
     constexpr std::string_view VoicesRemoved = "Voices are removed.";
     FMenu Menu = OptionsMenu("/Audio", "/FX,Voices");
@@ -743,6 +757,7 @@ void RunEffectsMenu(GLFWwindow* const Window, FRenderer& Renderer, const FMenuAr
         { .Text = "Tune Voices Volume", .Help = bVoices ? "" : std::string(VoicesRemoved) },
         { .Text = "Voice type", .Help = bVoices ? "" : std::string(VoicesRemoved) },
     };
+
     AddBack(Menu);
     std::optional<std::pair<int32_t, int32_t>> Cursor;
     for (std::optional<size_t> Item; !IsBack(Item = RunMenu(Window, Renderer, Art, Sheets, Menu, Random, Cursor), Menu);)
@@ -792,6 +807,7 @@ void RunAudioMenu(GLFWwindow* const Window, FRenderer& Renderer, const FMenuArt&
         FrequencyItem,
         ChannelsItem,
     };
+
     constexpr int EightBits = 8;
     constexpr int SixteenBits = 16;
     FMenu Menu = OptionsMenu({}, "/Audio");
@@ -864,6 +880,7 @@ std::pair<std::vector<size_t>, size_t> FillKeyPage(FMenu& Menu, const FSettings&
             .Text = std::format("{} : {}", Localize(All[Next].Name), BindingName(Binding)),
             .Help = "Modify setting.",
         });
+
         Shown.push_back(Next);
     }
 
@@ -948,6 +965,7 @@ void RunControlMenu(GLFWwindow* const Window, FRenderer& Renderer, const FMenuAr
         KeySettingsItem,
         DefaultsItem,
     };
+
     constexpr int32_t ControlRise = 8;
     constexpr int32_t ControlStepY = 0x28;
     FMenu Menu = OptionsMenu({}, "/Control");
@@ -961,6 +979,7 @@ void RunControlMenu(GLFWwindow* const Window, FRenderer& Renderer, const FMenuAr
         { .Text = "Key settings" },
         { .Text = "Restore default settings" },
     };
+
     AddBack(Menu);
     const auto Update = [&]
     {
@@ -1073,6 +1092,7 @@ void RunNameMenu(GLFWwindow* const Window, FRenderer& Renderer, const FMenuArt& 
         AddItem,
         DeleteItem,
     };
+
     constexpr size_t MaxNames = 7;
     // The name's buffer holds 16 bytes with the caret and the terminator.
     constexpr size_t MaxNameLength = 14;
@@ -1141,6 +1161,7 @@ void RunUserMenu(GLFWwindow* const Window, FRenderer& Renderer, const FMenuArt& 
         NameItem,
         DifficultyItem,
     };
+
     constexpr std::string_view InGameHelp = "Cannot change this setting during the game.";
     FMenu Menu = OptionsMenu({}, "/Session");
     const auto Update = [&]
@@ -1152,6 +1173,7 @@ void RunUserMenu(GLFWwindow* const Window, FRenderer& Renderer, const FMenuArt& 
             {},
             {},
         };
+
         AddBack(Menu);
     };
 
@@ -1200,6 +1222,7 @@ void RunOptionsMenu(GLFWwindow* const Window, FRenderer& Renderer, const FMenuAr
         UserItem,
         LanguageItem,
     };
+
     FMenu Menu = OptionsMenu({}, {});
     Menu.Items = {
         { .Text = "Video", .Help = "Details, Device, Video Mode, Gamma." },
@@ -1208,6 +1231,7 @@ void RunOptionsMenu(GLFWwindow* const Window, FRenderer& Renderer, const FMenuAr
         { .Text = "User settings", .Help = "User name, Game difficulty level." },
         { .Text = "Language", .Help = "English." },
     };
+
     AddBack(Menu);
     std::optional<std::pair<int32_t, int32_t>> Cursor;
     for (std::optional<size_t> Item; !IsBack(Item = RunMenu(Window, Renderer, Art, Sheets, Menu, Random, Cursor), Menu);)
@@ -1249,6 +1273,7 @@ bool RunExtrasMenu(GLFWwindow* const Window, FRenderer& Renderer, FResourceArchi
         IntroItem,
         SlidesItem,
     };
+
     // SlidesPresent (00404a60) offers the slide show while vz-slide.rsc is there; the port also needs a slide in it that loads.
     const std::vector<Gaf::FFrame> Slides = LoadSlides(DataFolder);
     const bool bSlides = !Slides.empty();
@@ -1266,6 +1291,7 @@ bool RunExtrasMenu(GLFWwindow* const Window, FRenderer& Renderer, FResourceArchi
             { .Text = "Intro", .Help = FindIntro(DataFolder) ? "Select to view intro animation." : "Intro animation file is not present." },
         },
     };
+
     if (bSlides)
     {
         Menu.Items.push_back({ .Text = "Slide Show" });
@@ -1341,6 +1367,7 @@ EMenuChoice RunMainMenu(GLFWwindow* const Window, FRenderer& Renderer, FResource
         // Menu +0x58's result when the menu sat idle, which VzMenuLoop takes for the demo.
         IdleDemo = 10,
     };
+
     std::vector<FSession> Saved = ReadSavedSessions(Settings.Folder);
     // The count stops at the 7 sessions the list shows; the Russian text takes a second plural ending.
     const auto LoadHelp = [&]
@@ -1370,6 +1397,7 @@ EMenuChoice RunMainMenu(GLFWwindow* const Window, FRenderer& Renderer, FResource
         .IdleMilliseconds = 30000,
         .IdleResult = IdleDemo,
     };
+
     FMenuSheets Sheets = CreateMenuSheets(Renderer, Art);
     FRandom Random;
     std::optional<std::pair<int32_t, int32_t>> Cursor;
@@ -1518,6 +1546,7 @@ std::optional<ELevelEnd> RunGameMenu(GLFWwindow* const Window, FRenderer& Render
         RetryItem,
         EndItem,
     };
+
     const FMenu Menu{
         .Left = MenuLeft,
         .Top = MenuTop,

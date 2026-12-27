@@ -40,6 +40,7 @@ struct FScoreStrip
     int32_t Right = 0;
     int32_t Bottom = 0;
 };
+
 std::optional<FScoreStrip> ScoreHighlightStrip(const FMenuArt& Art, size_t Highlight);
 
 // The --verify-game check: records rank by tower, level, kills, money, hit share and shots, ties to the newer, and vz.sco reads back.

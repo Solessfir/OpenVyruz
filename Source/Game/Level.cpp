@@ -106,6 +106,7 @@ ETerrain TerrainFromName(const std::string_view Name)
         "bridge", "corner", "ground", "ground+leftwall", "ground+rightwall", "half-ground", "half-roof", "horizontalwall",
         "leftwall", "obstacle", "rightwall", "roof", "roof+", "wallcorner", "water",
     };
+
     const std::string Lower = ToLower(Name);
     for (size_t Index = 0; Index < std::size(Names); ++Index)
     {
@@ -194,6 +195,7 @@ std::expected<FBlock, std::string> ParseBlocks(const std::string_view Text)
                 .Kind = std::string(Head.substr(0, Space)),
                 .Name = Space == std::string_view::npos ? std::string() : std::string(Trim(Head.substr(Space))),
             };
+
             if (Stack.size() >= MaxPropertyDepth)
             {
                 return std::unexpected("property nesting limit exceeded");
@@ -277,6 +279,7 @@ void MergeProperties(FBlock& Target, const FBlock& Source, const bool bInstance 
 
         return std::ranges::any_of(Source.Fields, [&](const auto& Override) { return EqualsIgnoreCase(Field.first, Override.first); });
     });
+
     Target.Fields.insert(Target.Fields.end(), Source.Fields.begin(), Source.Fields.end());
 
     const size_t InheritedCount = Target.Children.size();
@@ -978,6 +981,7 @@ std::expected<FLevel, std::string> LoadLevel(FResourceArchive& Archive, const st
 
             return bHave;
         });
+
         FBlock Properties = Class->second.Resolved;
         MergeProperties(Properties, Instance, true);
         const std::optional<std::pair<float, float>> Position = ParsePosition(Properties.Find("Position"));

@@ -95,6 +95,7 @@ private:
         int Pan = 0;
         uint32_t Serial = 0;
     };
+
     struct FDevice;
 
     static void Mix(FMixer& Mixer, float* Output, uint32_t FrameCount);

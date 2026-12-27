@@ -597,6 +597,7 @@ std::optional<std::vector<Gaf::FFrame>> Gaf::ParseBitmaps(const std::span<const 
             .Height = Header->Height,
             .ColorKey = Header->ColorKey,
         };
+
         Frame.Pixels.resize(size_t{ Frame.Width } * Frame.Height);
         std::memcpy(Frame.Pixels.data(), Bitmaps.data() + Offset + sizeof(FBitmapHeader), Frame.Pixels.size() * BytesPerPixel);
         Offset += sizeof(FBitmapHeader) + Header->PaddedSize;
@@ -805,6 +806,7 @@ std::optional<std::vector<Gaf::FAnimation>> Gaf::LoadAnimations(const std::span<
                 .EventValue = Frame.EventValue,
                 .Duration = Frame.Duration,
             });
+
             FrameOffset += sizeof(FAnimationFrameRecord);
         }
     }

@@ -832,6 +832,7 @@ struct FTrail
         std::vector<FCreateBlock> Creates;
         std::vector<std::optional<uint32_t>> NextCreates;
     };
+
     std::optional<FFlight> Flight;
 };
 
@@ -925,6 +926,7 @@ struct FCombat
         int Direction = 0;
         size_t Owner = 0;
     };
+
     std::vector<FDroppedMine> DroppedMines;
     // Session flags 4 and 8, Triple Fire and Circular Fire: a volley takes one round whatever it fires (WeaponFire at 00443bd0).
     bool bOneRoundPerVolley = false;
@@ -1142,6 +1144,7 @@ struct FDeathDrift
     float VelocityY = 0.f;
     int32_t TurnInterval = 32;
 };
+
 void StepDeathDrift(FDeathDrift& Drift, FPlayerState& Player, const FLevel& Level, uint32_t StepMilliseconds);
 // The flashes that push the gamma offsets, each channel clamped to Limit.
 void PushGamma(std::array<int32_t, 3>& Gamma, int32_t Amount, int32_t Limit);

@@ -599,6 +599,7 @@ std::expected<FObjectSprites, std::string> CreateObjectSprites(FResourceArchive&
         FPackedSheet Packed;
         std::vector<Gaf::FAnimation> Animations;
     };
+
     std::vector<FDecodedSheet> Decoded(UniquePaths.size());
     std::atomic<size_t> NextIndex{ 0 };
     const auto Worker = [&]

@@ -63,6 +63,7 @@ bool FCheats::* CheatFlag(const std::string_view Argument)
         { "--allweapon", &FCheats::bAllWeapons },
         { "--infinitemoney", &FCheats::bInfiniteMoney },
     };
+
     std::string Lower(Argument);
     std::ranges::transform(Lower, Lower.begin(), [](const char Character) { return char(std::tolower(uint8_t(Character))); });
     const auto Found = std::ranges::find(Flags, std::string_view(Lower), &std::pair<std::string_view, bool FCheats::*>::first);
@@ -158,6 +159,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
         explicit FUploadBatchGuard(FRenderer& InRenderer) : Renderer(InRenderer) { Renderer.BeginUploadBatch(); }
         ~FUploadBatchGuard() { Renderer.EndUploadBatch(); }
     };
+
     FPackedSheet PackedBlocks;
     std::thread PackBlocksThread([&] { PackedBlocks = FRenderer::PackSpriteSheet(Level->Blocks); });
     std::optional<FUploadBatchGuard> UploadBatch(std::in_place, Renderer);
@@ -394,6 +396,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
             .Earned = int(Inventory.Earned),
             .Money = int(Inventory.Money),
         };
+
         const FSessionPlayer Writer{
             .ObjectIndex = Player ? PlayerIndex : SIZE_MAX,
             .X = Player ? Player->Position.X : 0.f,
@@ -403,6 +406,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
             .State = Player ? &*Player : nullptr,
             .TurnTimeout = PlayerClass ? PlayerClass->TurnTimeout : 0,
         };
+
         return std::pair(Written, FormatSessionObjects(*Level, Bodies, *Doors, Writer, Settings.DifficultyLevel));
     };
 
@@ -614,6 +618,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
             .bLocked = Combat && Combat->bPlayerLocked,
             .bSurprise = Inventory.Surprises.Active != ESurprise::None,
         };
+
         for (const FCarriedSurprise& Surprise : Inventory.Surprises.Carried)
         {
             if (Surprise.bStarted)
@@ -783,6 +788,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                 Renderer.DrawSprite(*WhiteSheet, 0, float(X0), float(Y0), false, false, ESpriteBlend::Opaque, float(X1 - X0), float(Y1 - Y0), UINT32_MAX, Black);
             }
         };
+
         const int Width = int(ScreenWidth);
         const int Height = int(ScreenHeight);
         Fill(0, 0, Width, std::max(Top, 0));
@@ -829,6 +835,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
             ObjectFades[Body.ObjectIndex] = 0;
         }
     }
+
     // Object +0xcc of the dead player: EngineUpdateObjects ends the game when it runs out.
     constexpr int32_t DeathMilliseconds = 10000;
     std::optional<int32_t> DeathTimer;
@@ -851,6 +858,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
         // v-bonus.gaf's animations 2 and 3: the arrows that show more rows above and below.
         std::array<Gaf::FAnimation, 2> Arrows;
     };
+
     std::optional<FInfoArt> InfoArt;
     const auto LoadInfoArt = [&]
     {
@@ -933,6 +941,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
             {
                 return Expand(uint32_t(Pixel) >> 10 & ChannelMask) | Expand(uint32_t(Pixel) >> 5 & ChannelMask) << 8 | Expand(uint32_t(Pixel) & ChannelMask) << 16 | OpaqueAlpha;
             });
+
             Renderer.UpdateVideoSheet(*BackdropSheet, Rgba);
         }
 
@@ -1176,6 +1185,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
             }
         }
     };
+
     const auto Current = std::ranges::find(DebugLevels, LevelPath);
     const size_t CurrentIndex = Current == DebugLevels.end() ? DebugLevels.size() : size_t(Current - DebugLevels.begin());
     while (!glfwWindowShouldClose(Window))
@@ -1443,6 +1453,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
 
             return RemainingMilliseconds != 0 ? std::optional(NextGameStep(RemainingMilliseconds, FramePeriod, Demo != nullptr)) : std::nullopt;
         };
+
         // VoiceQueueUpdate (004132e0) runs at the start of the full EngineUpdateObjects, so a frame of Time Warp's player-only steps leaves the queue alone.
         size_t FrameSteps = 0;
         size_t FrameFullUpdates = 0;
@@ -1561,6 +1572,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                             .X = float(ActionDown(EAction::Right)) - float(ActionDown(EAction::Left)),
                             .Y = float(bBackwardKey) - float(bForwardKey),
                         };
+
                         const uint32_t Input = AbsoluteKeyInput(*Player, Keys);
                         bTurnLeft = (Input & PlayerInputTurnLeft) != 0 && !bSideLeft;
                         bTurnRight = (Input & PlayerInputTurnRight) != 0 && !bSideRight;
@@ -1580,6 +1592,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                             .X = float(Mouse.first - (TruncateLow(Player->Position.X) - int32_t(std::floor(CameraX)))),
                             .Y = float(Mouse.second - (TruncateLow(Player->Position.Y) - int32_t(std::floor(CameraY)))),
                         };
+
                         const EPlayerTurn Turn = TurnTowardSight(*Player, ToSight);
                         bTurnLeft = Turn == EPlayerTurn::Left && !bSideLeft;
                         bTurnRight = Turn == EPlayerTurn::Right && !bSideRight;
@@ -1613,6 +1626,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                             const float Ease = std::clamp(AimOffDirections(*Player, Toward) / EaseDirections, 0.f, 1.f);
                             return std::max(SlowestTurnRate, Push * Ease);
                         };
+
                         // The aim assist bends Axis onto the hunter in view and in clear sight closest to it within the assist cone, and holds it while Axis stays within the wider hold cone.
                         const auto Assisted = [&](const FCollisionPoint Axis) -> std::optional<FCollisionPoint>
                         {
@@ -1625,6 +1639,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                                 const float Length = std::hypot(DX, DY);
                                 return Length > 0.f && AxisLength > 0.f ? (DX * Axis.X + DY * Axis.Y) / (Length * AxisLength) : -1.f;
                             };
+
                             const auto CanAssist = [&](const FObjectBody& Body)
                             {
                                 const float X = Body.State.Position.X - float(std::floor(CameraX));
@@ -1632,6 +1647,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                                 return X >= 0.f && Y >= 0.f && X < float(ScreenWidth) && Y < float(ScreenHeight) && IsAutoAimTarget(Body, *Level) &&
                                        !QueryTerrainCollision(*Terrain, { .Center = Player->Center, .Radius = SightRadius }, { .Center = Body.State.Center, .Radius = SightRadius }, true);
                             };
+
                             const auto Held = AssistTarget ? std::ranges::find(Bodies, *AssistTarget, &FObjectBody::ObjectIndex) : Bodies.end();
                             if (Held == Bodies.end() || Along(*Held) <= AssistKeepCos || !CanAssist(*Held))
                             {
@@ -1655,6 +1671,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
 
                             return FCollisionPoint{ .X = Found->State.Position.X - Player->Position.X, .Y = Found->State.Position.Y - Player->Position.Y };
                         };
+
                         if (const std::optional<std::pair<float, float>> AimStick = GamepadAimStick())
                         {
                             // By hand the facing holds until the aim is three quarters of a direction off it, so a stick resting between two directions does not twitch;
@@ -1798,6 +1815,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                         GameAudio->UpdateVoices();
                     }
                 }
+
                 if (Combat)
                 {
                     const float MoneyBefore = Inventory.Money;
@@ -1919,6 +1937,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                             NextLevel = "*";
                         }
                     }
+
                     if (Inventory.Money != MoneyBefore || Inventory.Energy != EnergyBefore || Inventory.Shield != ShieldBefore)
                     {
                         std::printf("Energy %.0f, shield %.0f, money %.0f\n", Inventory.Energy, Inventory.Shield, Inventory.Money);
@@ -2044,6 +2063,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                     Panel->Step(PanelValues(), int32_t(StepMilliseconds), Combat ? Combat->MiscRandom : NoMiscRandom);
                     PayForMap();
                 }
+
                 LastStepMilliseconds = StepMilliseconds;
             }
             else

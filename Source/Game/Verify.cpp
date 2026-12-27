@@ -114,6 +114,7 @@ int VerifyGafs(FResourceArchive& Archive)
         {
             continue;
         }
+
         const std::optional<FObjectGaf> Gaf = LoadObjectGaf(Archive, Name);
         if (!Gaf)
         {
@@ -137,6 +138,7 @@ int VerifyGafs(FResourceArchive& Archive)
         ++Decoded;
         FrameCount += Gaf->Bitmaps.size();
     }
+
     std::printf("GAF: %d decoded (%zu frames, %zu sound events, %zu silent), %d TGA images and %d WAV sounds, %d failed\n", Decoded, FrameCount, SoundEvents, SilentEvents, Images,
         Sounds, Failed);
     return Failed == 0 ? 0 : 1;
@@ -154,6 +156,7 @@ int VerifyLevels(FResourceArchive& Archive)
         {
             continue;
         }
+
         const std::string LevelPath = Name.substr(0, Name.size() - 4);
         const std::expected<FLevel, std::string> Level = LoadLevel(Archive, LevelPath);
         if (!Level)
@@ -162,6 +165,7 @@ int VerifyLevels(FResourceArchive& Archive)
             ++Failed;
             continue;
         }
+
         bool bGafsOk = true;
         for (const FLevelObject& Object : Level->Objects)
         {
@@ -213,6 +217,7 @@ int VerifyLevels(FResourceArchive& Archive)
                 bGafsOk = false;
             }
         }
+
         if (!bGafsOk)
         {
             ++Failed;
@@ -265,6 +270,7 @@ int VerifyLevels(FResourceArchive& Archive)
             LevelPath.c_str(), Level->GridWidth, Level->GridHeight, Level->LayerCount, Level->Blocks.size(), Level->TileTypes.size() - 1, Untyped,
             Level->Objects.size(), Terrain->GetShapes().size(), Level->MissingTileRefs, Level->PatrolPaths.size(), Patrollers, Unrouted, Level->Name.c_str());        ++Loaded;
     }
+
     std::printf("Levels: %d loaded, %d failed\n", Loaded, Failed);
     return Failed == 0 && Loaded > 0 ? 0 : 1;
 }

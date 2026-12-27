@@ -354,6 +354,7 @@ void ShowSlides(GLFWwindow* const Window, FRenderer& Renderer, const std::vector
         Back,
         Exit,
     };
+
     enum EControl : size_t
     {
         LeftButton,
@@ -363,6 +364,7 @@ void ShowSlides(GLFWwindow* const Window, FRenderer& Renderer, const std::vector
         EscapeKey,
         ControlCount,
     };
+
     std::array<bool, ControlCount> WasDown{};
     const auto ReadStep = [&]
     {
@@ -373,6 +375,7 @@ void ShowSlides(GLFWwindow* const Window, FRenderer& Renderer, const std::vector
             glfwGetKey(Window, GLFW_KEY_LEFT) == GLFW_PRESS,
             glfwGetKey(Window, GLFW_KEY_ESCAPE) == GLFW_PRESS,
         };
+
         const auto Pressed = [&](const EControl Control) { return Down[Control] && !WasDown[Control]; };
         const double Scroll = std::exchange(SlideScroll, 0.);
         EStep Step = EStep::Stay;

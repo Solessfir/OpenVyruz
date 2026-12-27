@@ -190,6 +190,7 @@ bool WriteResourceArchive(const std::filesystem::path& Path, const std::vector<s
         .DataSize = uint32_t(DataSize),
         .Magic = ArchiveMagic,
     };
+
     std::ofstream Out(Path, std::ios::binary);
     Out.write(reinterpret_cast<const char*>(&Header), sizeof(Header));
     Out.write(reinterpret_cast<const char*>(EntryTable.data()), std::streamsize(EntryTable.size()));

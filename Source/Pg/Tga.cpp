@@ -23,6 +23,7 @@ struct FTgaHeader
     uint8_t BitsPerPixel;
     uint8_t Descriptor;
 };
+
 #pragma pack(pop)
 static_assert(sizeof(FTgaHeader) == 18);
 

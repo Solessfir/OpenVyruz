@@ -25,6 +25,7 @@ struct FWindowedPlace
     int Width = int(ScreenWidth) * 2;
     int Height = int(ScreenHeight) * 2;
 };
+
 extern FWindowedPlace WindowedPlace;
 
 // The window's letterbox scale and the screen's top left in it.

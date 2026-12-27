@@ -205,6 +205,7 @@ private:
         uint64_t End = 0;
         bool bStarted = false;
     };
+
     // DAT_00523598 and DAT_005235a0: the queue and the time the voice channel stays taken.
     std::vector<FQueuedVoice> Voices;
     uint64_t VoiceBusyUntil = 0;

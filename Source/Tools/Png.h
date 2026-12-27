@@ -25,6 +25,7 @@ struct FPlace
     int32_t X = 0;
     int32_t Y = 0;
 };
+
 FPlace FramePlace(const Gaf::FAnimationFrame& Frame, const Gaf::FFrame& Bitmap);
 // The image as a PNG file's bytes; nullopt for an empty image.
 std::optional<std::vector<uint8_t>> EncodePng(const FImage& Image);

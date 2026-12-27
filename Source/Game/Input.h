@@ -140,6 +140,7 @@ struct FGamepadMenuInput
     bool bAccept = false;
     bool bBack = false;
 };
+
 FGamepadMenuInput GamepadMenuInput();
 // Whether any pad button or trigger is down, which the screens that wait for any key take as one.
 bool IsGamepadConfirmDown();

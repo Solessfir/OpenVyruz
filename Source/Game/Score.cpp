@@ -127,6 +127,7 @@ FScoreRecord MakeScore(const uint32_t Tower, const uint32_t Level, const int32_t
         0,
         0,
     };
+
     std::ranges::copy(Name.substr(0, Record.Name.size() - 1), Record.Name.begin());
     return Record;
 }
@@ -245,6 +246,7 @@ std::vector<FHudSprite> DrawScores(const FMenuArt& Art, const FScoreTable& Table
             .Diffuse = BlendColor(FirstRowDiffuse, Weight, LastRowDiffuse, FullWeight - Weight),
             .Specular = BlendColor(FirstRowSpecular, Weight, LastRowSpecular, FullWeight - Weight),
         };
+
         for (size_t Column = 0; Column < Columns.size(); ++Column)
         {
             const FScoreColumn& Source = Columns[Column];

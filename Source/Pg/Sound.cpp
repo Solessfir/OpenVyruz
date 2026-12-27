@@ -518,6 +518,7 @@ void Sound::FMixer::Mix(FMixer& Mixer, float* const Output, const uint32_t Frame
             {
                 return Sample.Data[Index * Sample.ChannelCount + std::min(Side, Sample.ChannelCount - 1)];
             };
+
             const float Left = At(First, 0) + (At(Next, 0) - At(First, 0)) * Blend;
             const float Right = At(First, 1) + (At(Next, 1) - At(First, 1)) * Blend;
             if (OutputChannels == MonoChannels)

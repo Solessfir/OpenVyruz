@@ -78,6 +78,7 @@ std::optional<std::vector<Font::FFont>> Font::LoadFonts(const std::span<const ui
             .LineHeight = Record.LineHeight,
             .Baseline = Record.Baseline,
         };
+
         if ((Record.Flags & FontDrawSettings) != 0)
         {
             Font.DrawMode = Record.DrawMode;
@@ -151,6 +152,7 @@ bool Font::WriteFonts(std::vector<Gaf::FContainerEntry>& Entries, const std::spa
                 .OverlayX = Glyph.Overlay.OffsetX,
                 .OverlayY = Glyph.Overlay.OffsetY,
             };
+
             std::memcpy(Entry->Slots[GlyphSlot].data() + GlyphOffset, &Out, sizeof(Out));
             GlyphOffset += sizeof(Out);
         }

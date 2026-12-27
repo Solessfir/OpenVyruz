@@ -185,6 +185,7 @@ private:
         VkDeviceSize Size = 0;
         VkDeviceSize Used = 0;
     };
+
     VkCommandBuffer UploadBatchCmd = VK_NULL_HANDLE;
     std::vector<FStagingSlab> BatchSlabs;
 
