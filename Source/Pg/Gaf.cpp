@@ -139,6 +139,7 @@ std::optional<FRecord> ReadRecord(const std::span<const uint8_t> Data, const siz
     {
         return std::nullopt;
     }
+
     return FRecord{
         .Tag = Header->Tag,
         .Extra = Header->Extra,
@@ -155,11 +156,13 @@ std::optional<FRecord> FindDataEntry(const std::span<const uint8_t> File, const 
     {
         return std::nullopt;
     }
+
     const std::optional<FRecord> Head = ReadRecord(File, sizeof(FRecordHeader));
     if (!Head || Head->Tag != Gaf::Tag("HEAD"))
     {
         return std::nullopt;
     }
+
     const size_t DataOffset = sizeof(FRecordHeader) * 2 + Head->Payload.size();
     const std::optional<FRecord> Data = ReadRecord(File, DataOffset);
     if (!Data || Data->Tag != Gaf::Tag("DATA"))
@@ -175,12 +178,15 @@ std::optional<FRecord> FindDataEntry(const std::span<const uint8_t> File, const 
         {
             return std::nullopt;
         }
+
         if (Entry->Tag == WantedTag)
         {
             return Entry;
         }
+
         Offset += sizeof(FRecordHeader) + Entry->Payload.size();
     }
+
     return FRecord{};
 }
 
@@ -210,6 +216,7 @@ std::optional<Gaf::FSlots> ReadSlots(const std::span<const uint8_t> Entry)
         {
             return std::nullopt;
         }
+
         const std::span<const uint8_t> Input = Entry.subspan(Cursor, InputSize);
         Cursor += ReadSize;
 
@@ -224,6 +231,7 @@ std::optional<Gaf::FSlots> ReadSlots(const std::span<const uint8_t> Entry)
             {
                 return std::nullopt;
             }
+
             Slots[Slot] = std::move(*Decoded);
         }
         else
@@ -231,6 +239,7 @@ std::optional<Gaf::FSlots> ReadSlots(const std::span<const uint8_t> Entry)
             return std::nullopt;
         }
     }
+
     return Slots;
 }
 }
@@ -277,6 +286,7 @@ std::optional<std::vector<uint8_t>> Gaf::LzssDecode(const std::span<const uint8_
             {
                 break;
             }
+
             Flags = *In++ | ControlMarker;
         }
 
@@ -286,6 +296,7 @@ std::optional<std::vector<uint8_t>> Gaf::LzssDecode(const std::span<const uint8_
             {
                 break;
             }
+
             const uint8_t Byte = *In++;
             *Out++ = Byte;
             Ring[RingPos] = Byte;
@@ -297,6 +308,7 @@ std::optional<std::vector<uint8_t>> Gaf::LzssDecode(const std::span<const uint8_
             {
                 break;
             }
+
             const uint8_t Low = *In++;
             const uint8_t High = *In++;
             uint32_t MatchPos = Low | (High & MatchOffsetHighMask) << 4;
@@ -316,6 +328,7 @@ std::optional<std::vector<uint8_t>> Gaf::LzssDecode(const std::span<const uint8_
     {
         return std::nullopt;
     }
+
     return Output;
 }
 
@@ -554,10 +567,12 @@ std::optional<Gaf::FSlots> Gaf::ReadEntrySlots(const std::span<const uint8_t> Fi
     {
         return std::nullopt;
     }
+
     if (Entry->Tag == 0)
     {
         return FSlots{};
     }
+
     return ReadSlots(Entry->Payload);
 }
 
@@ -574,6 +589,7 @@ std::optional<std::vector<Gaf::FFrame>> Gaf::ParseBitmaps(const std::span<const 
         {
             return std::nullopt;
         }
+
         FFrame Frame{
             .Width = Header->Width,
             .Height = Header->Height,
@@ -584,6 +600,7 @@ std::optional<std::vector<Gaf::FFrame>> Gaf::ParseBitmaps(const std::span<const 
         Offset += sizeof(FBitmapHeader) + Header->PaddedSize;
         Frames.push_back(std::move(Frame));
     }
+
     return Frames;
 }
 
@@ -718,11 +735,13 @@ std::optional<std::vector<Gaf::FFrame>> Gaf::LoadFrames(const std::span<const ui
     {
         return std::nullopt;
     }
+
     std::optional<std::vector<FFrame>> Frames = ParseBitmaps((*Slots)[GobBitmapSlot]);
     if (!Frames)
     {
         return std::nullopt;
     }
+
     for (size_t Index = 0; Index < Frames->size(); ++Index)
     {
         if (const std::optional<FFrameRecord> Record = ReadStruct<FFrameRecord>((*Slots)[GobFrameSlot], Index * sizeof(FFrameRecord)))
@@ -731,6 +750,7 @@ std::optional<std::vector<Gaf::FFrame>> Gaf::LoadFrames(const std::span<const ui
             (*Frames)[Index].TrimY = Record->TrimY;
         }
     }
+
     return Frames;
 }
 

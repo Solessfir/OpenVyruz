@@ -39,6 +39,7 @@ std::string_view Trim(std::string_view Text)
     {
         return {};
     }
+
     return Text.substr(First, Text.find_last_not_of(" \t\r") - First + 1);
 }
 
@@ -54,14 +55,17 @@ std::vector<std::string_view> SplitLines(const std::string_view Text)
         {
             End = Text.size();
         }
+
         std::string_view Line = Text.substr(Start, End - Start);
         Line = Trim(Line.substr(0, Line.find('#')));
         if (!Line.empty())
         {
             Lines.push_back(Line);
         }
+
         Start = End + 1;
     }
+
     return Lines;
 }
 
@@ -79,6 +83,7 @@ std::optional<int> ParseInt(const std::string_view Text)
     {
         return std::nullopt;
     }
+
     return Value;
 }
 
@@ -90,6 +95,7 @@ std::string_view ParentDirectory(std::string_view Path)
     {
         return {};
     }
+
     Path = Path.substr(0, Last);
     return Path.substr(Path.rfind('\\') + 1);
 }
@@ -108,6 +114,7 @@ ETerrain TerrainFromName(const std::string_view Name)
             return ETerrain(Index + 1);
         }
     }
+
     return ETerrain::None;
 }
 
@@ -161,6 +168,7 @@ std::expected<FBlock, std::string> ParseBlocks(const std::string_view Text)
             {
                 return std::unexpected("unbalanced ']'");
             }
+
             Stack.pop_back();
             continue;
         }
@@ -176,9 +184,11 @@ std::expected<FBlock, std::string> ParseBlocks(const std::string_view Text)
                 {
                     return std::unexpected(std::format("unsupported line '{}'", Line));
                 }
+
                 Stack.back()->Fields.emplace_back(Head, Trim(Rest.substr(0, Rest.size() - 1)));
                 continue;
             }
+
             const size_t Space = Head.find_first_of(" \t");
             FBlock Child{
                 .Kind = std::string(Head.substr(0, Space)),
@@ -204,10 +214,12 @@ std::expected<FBlock, std::string> ParseBlocks(const std::string_view Text)
             Stack.back()->Fields.emplace_back(Line, std::string());
         }
     }
+
     if (Stack.size() != 1)
     {
         return std::unexpected("unterminated block");
     }
+
     return Root;
 }
 
@@ -431,6 +443,7 @@ std::expected<std::string, std::string> ReadText(FResourceArchive& Archive, cons
     {
         return std::unexpected(std::format("{} missing", Path));
     }
+
     return std::string(File->begin(), File->end());
 }
 
@@ -442,6 +455,7 @@ std::expected<void, std::string> Load3dx(FResourceArchive& Archive, const std::s
     {
         return std::unexpected(Text.error());
     }
+
     const std::vector<std::string_view> Lines = SplitLines(*Text);
     size_t Line = 0;
     if (Lines.empty() || Lines[Line++] != "1.0")
@@ -454,6 +468,7 @@ std::expected<void, std::string> Load3dx(FResourceArchive& Archive, const std::s
     {
         return std::unexpected(std::format("{}: bad GAF list", Path));
     }
+
     for (int Index = 0; Index < *GafCount; ++Index)
     {
         const std::string_view Source = Lines[Line++];
@@ -462,10 +477,12 @@ std::expected<void, std::string> Load3dx(FResourceArchive& Archive, const std::s
         {
             Cut = Cut == 0 ? std::string_view::npos : Source.rfind('\\', Cut - 1);
         }
+
         if (Cut == std::string_view::npos)
         {
             return std::unexpected(std::format("{}: GAF path '{}' too short", Path, Source));
         }
+
         Level.AnimGafs.push_back(std::format("{}\\data{}", Zone, Source.substr(Cut)));
         Level.AnimGafSources.emplace_back(Source);
     }
@@ -475,6 +492,7 @@ std::expected<void, std::string> Load3dx(FResourceArchive& Archive, const std::s
     {
         return std::unexpected(std::format("{}: no object in .3dx file", Path));
     }
+
     // Level3dxResolveEntry at 00429460: flag 0 names a bitmap path, any other flag is a 1-based index into the GAF list.
     Level.TileTypes.assign(1, ETerrain::None);
     for (int Index = 0; Index < *TileCount; ++Index)
@@ -486,14 +504,17 @@ std::expected<void, std::string> Load3dx(FResourceArchive& Archive, const std::s
         {
             return std::unexpected(std::format("{}: malformed object name '{}'", Path, Entry));
         }
+
         std::string_view Source = Trim(Entry.substr(Space));
         Level.TileReferences.emplace_back(*Flag, std::string(Source));
         if (*Flag != 0)
         {
             Source = *Flag > 0 && size_t(*Flag) <= Level.AnimGafs.size() ? std::string_view(Level.AnimGafs[*Flag - 1]) : std::string_view();
         }
+
         Level.TileTypes.push_back(TerrainFromName(ParentDirectory(Source)));
     }
+
     return {};
 }
 
@@ -506,10 +527,12 @@ std::expected<void, std::string> Load3di(FResourceArchive& Archive, const std::s
     {
         return std::unexpected(std::format("{} missing or truncated", Path));
     }
+
     if ((File->size() - sizeof(F3diHeader)) % sizeof(F3diRecord) != 0)
     {
         return std::unexpected(std::format("{}: trailing bytes", Path));
     }
+
     Level.WorldExtentX = Header->WorldExtentX;
     Level.WorldExtentY = Header->WorldExtentY;
     const uint32_t Width = GridWidthFromExtent(Level.WorldExtentX);
@@ -524,16 +547,19 @@ std::expected<void, std::string> Load3di(FResourceArchive& Archive, const std::s
         {
             return std::unexpected(std::format("{}: cell ({}, {}) outside {}x{} grid", Path, Record.X, Record.Y, Width, Height));
         }
+
         if (Record.TileId < 0 || size_t(Record.TileId) >= Level.TileTypes.size())
         {
             ++Level.MissingTileRefs;
             continue;
         }
+
         if (const std::optional<size_t> Slot = TerrainSlot(Level.TileTypes[Record.TileId]))
         {
             Level.Cells[size_t{ Record.X } * Height + Record.Y][*Slot] = uint16_t(Record.TileId);
         }
     }
+
     return {};
 }
 
@@ -556,9 +582,11 @@ std::expected<void, std::string> Decode3dg(const std::span<const uint8_t> File, 
             {
                 return std::unexpected(std::format("{}: bad BLK_ bitmaps", Path));
             }
+
             Level.Blocks = std::move(*Blocks);
         }
     }
+
     if (Level.Blocks.empty() || std::ranges::any_of(Level.Blocks, [](const Gaf::FFrame& Block) { return Block.Width != BlockWidth || Block.Height != BlockHeight; }))
     {
         return std::unexpected(std::format("{}: BLK_ blocks are not all {}x{}", Path, BlockWidth, BlockHeight));
@@ -589,6 +617,7 @@ std::expected<void, std::string> Decode3dg(const std::span<const uint8_t> File, 
     {
         return std::unexpected(std::format("{}: MAP_ header is {} bytes", Path, HeaderSlot.size()));
     }
+
     Level.LayerCount = Header->LayerCount;
     Level.GridWidth = Header->GridWidth;
     Level.GridHeight = Header->GridHeight;
@@ -598,12 +627,14 @@ std::expected<void, std::string> Decode3dg(const std::span<const uint8_t> File, 
     {
         return std::unexpected(std::format("{}: MAP_ size mismatch", Path));
     }
+
     Level.Map.resize(Cells.size() / sizeof(uint32_t));
     std::memcpy(Level.Map.data(), Cells.data(), Cells.size());
     if (std::ranges::any_of(Level.Map, [&](const uint32_t Block) { return Block > Level.Blocks.size(); }))
     {
         return std::unexpected(std::format("{}: MAP_ references a missing block", Path));
     }
+
     return {};
 }
 
@@ -632,6 +663,7 @@ std::optional<std::pair<float, float>> ParsePosition(const std::string_view Text
     {
         return std::nullopt;
     }
+
     const std::optional<float> X = ParseFloat(Text.substr(0, Comma));
     const std::optional<float> Y = ParseFloat(Text.substr(Comma + 1));
     if (!X || !Y)
@@ -646,6 +678,7 @@ std::optional<std::pair<float, float>> ParsePosition(const std::string_view Text
     {
         return std::nullopt;
     }
+
     return std::pair{ *X, *Y };
 }
 
@@ -815,6 +848,7 @@ std::expected<FLevel, std::string> LoadLevel(FResourceArchive& Archive, const st
     {
         return std::unexpected(std::format("level path '{}' has no zone", LevelPath));
     }
+
     const std::string_view Zone = LevelPath.substr(0, Separator);
     const std::string Base(LevelPath);
 
@@ -823,6 +857,7 @@ std::expected<FLevel, std::string> LoadLevel(FResourceArchive& Archive, const st
     {
         return std::unexpected(Result.error());
     }
+
     if (std::expected<void, std::string> Result = Load3di(Archive, Base + ".3di", Level); !Result)
     {
         return std::unexpected(Result.error());
@@ -833,11 +868,13 @@ std::expected<FLevel, std::string> LoadLevel(FResourceArchive& Archive, const st
     {
         return std::unexpected(ObjectText.error());
     }
+
     const std::expected<FBlock, std::string> Objects = ParseBlocks(*ObjectText);
     if (!Objects)
     {
         return std::unexpected(std::format("{}.3do: {}", Base, Objects.error()));
     }
+
     Level.Name = Objects->Find("LEVEL-NAME");
     Level.Id = Objects->Find("LEVEL-ID");
     if (SessionObjects)
@@ -870,11 +907,13 @@ std::expected<FLevel, std::string> LoadLevel(FResourceArchive& Archive, const st
         {
             continue;
         }
+
         const std::expected<FBlock, std::string> Library = ReadText(Archive, Name).and_then(ParseBlocks);
         if (!Library)
         {
             return std::unexpected(std::format("{}: {}", Name, Library.error()));
         }
+
         FBlock Defaults;
         for (const FBlock& Block : Library->Children)
         {
@@ -888,6 +927,7 @@ std::expected<FLevel, std::string> LoadLevel(FResourceArchive& Archive, const st
             {
                 continue;
             }
+
             const std::string ClassName = ToLower(Block.Find("Name"));
             if (ClassName.empty())
             {
@@ -900,6 +940,7 @@ std::expected<FLevel, std::string> LoadLevel(FResourceArchive& Archive, const st
             }
         }
     }
+
     for (const auto& [ClassName, Class] : Classes)
     {
         if (std::expected<void, std::string> Result = ResolveClass(Classes, ClassName); !Result)
@@ -1028,5 +1069,6 @@ std::expected<FLevel, std::string> LoadLevel(FResourceArchive& Archive, const st
     {
         return std::unexpected(std::format("{}: MAP_ grid {}x{} does not match .3DI extents", GraphicsPath, Level.GridWidth, Level.GridHeight));
     }
+
     return Level;
 }

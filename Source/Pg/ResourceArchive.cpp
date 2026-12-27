@@ -62,6 +62,7 @@ std::string NormalizeName(const std::string_view Name)
             Char = static_cast<char>(Char + ('a' - 'A'));
         }
     }
+
     return Result;
 }
 
@@ -99,11 +100,13 @@ bool FResourceArchive::Open(const std::filesystem::path& Path)
     {
         return false;
     }
+
     if (Header.Key != 0)
     {
         DecryptTable(EntryTable);
         DecryptTable(NameTable);
     }
+
     bInvertedData = Header.Key == KeyInvertsData;
 
     for (uint32_t Index = 0; Index < Header.EntryCount; ++Index)
@@ -117,6 +120,7 @@ bool FResourceArchive::Open(const std::filesystem::path& Path)
             File.close();
             return false;
         }
+
         const auto NameStart = NameTable.begin() + Record.NameOffset;
         const auto NameEnd = std::find(NameStart, NameTable.end(), uint8_t{ 0 });
         if (NameEnd == NameTable.end())
@@ -136,6 +140,7 @@ bool FResourceArchive::Open(const std::filesystem::path& Path)
             .Flags = Record.Flags,
         });
     }
+
     return true;
 }
 
@@ -216,6 +221,7 @@ std::optional<std::vector<uint8_t>> FResourceArchive::Read(const std::string_vie
     {
         return std::nullopt;
     }
+
     if (bInvertedData && (Entry.Flags & EntryFlagInverted))
     {
         for (uint8_t& Byte : Data)
@@ -223,5 +229,6 @@ std::optional<std::vector<uint8_t>> FResourceArchive::Read(const std::string_vie
             Byte = static_cast<uint8_t>(~Byte);
         }
     }
+
     return Data;
 }

@@ -138,6 +138,7 @@ void WriteAttribute(std::string& Out, const FLevelPropertyBlock& Block, const FL
                                      : std::format("\tTYPE Key [\n\t\tId\t= {}\n\t\tIs-Code\t= 1\n\t\tCode-Part-Id\t= {}\n\t\tCode-Part-Count\t= {}\n\t\tCode-String\t= {}\n\t]\n",
                                            Value("Id"), Value("Code-Part-Id"), Value("Code-Part-Count"), Block.Find("Code-String"));
     }
+
     // The original writes TYPE Guardian only while its location or centre is still unset (-1), which activation fills in, so a running level never has one.
     else if (Kind == "type" && Name == "patrol")
     {

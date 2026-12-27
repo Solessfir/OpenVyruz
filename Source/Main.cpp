@@ -295,12 +295,14 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
         const std::u8string Absolute = std::filesystem::absolute(*DataPath, Error).u8string();
         std::ofstream(GameFolderFile) << std::string(Absolute.begin(), Absolute.end()) << '\n';
     }
+
     const std::optional<std::vector<uint8_t>> Config = Archive.Read("VZCONF.TXT");
     if (!Config || Config->empty() || (*Config)[0] != '#')
     {
         std::fprintf(stderr, "vz-data.rsc is unreadable: VZCONF.TXT missing or corrupt\n");
         return 1;
     }
+
     std::printf("vz-data.rsc: %zu entries\n", Archive.GetEntryCount());
     std::fflush(stdout);
     if (bVerifyGafs)
@@ -312,10 +314,12 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
         const int GafResult = VerifyGafs(Archive);
         return SlidesFailed != 0 ? 1 : GafResult;
     }
+
     if (bVerifyIntro)
     {
         return VerifyIntro(DataPath->parent_path());
     }
+
     if (DumpGafPath)
     {
         const std::optional<FObjectGaf> Gaf = LoadObjectGaf(Archive, *DumpGafPath);
@@ -334,6 +338,7 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
             {
                 std::printf(" %d", Frame.Duration);
             }
+
             std::printf("\n");
         }
 
@@ -345,12 +350,15 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
             std::printf("font %zu: flags %#x, advance %d, line %d, mode %u, alpha %#x, diffuse %#08x, specular %#08x\n", Index + 1, Font.Flags, Font.Advance,
                 Font.LineHeight, Font.DrawMode, Font.Color.Alpha, Font.Color.Diffuse, Font.Color.Specular);
         }
+
         return 0;
     }
+
     if (bVerifyLevels)
     {
         return VerifyLevels(Archive);
     }
+
     if (bVerifyGame)
     {
         const bool bFrameLoop = VerifyFrameLoop();
@@ -461,6 +469,7 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
     {
         std::fprintf(stderr, "No panel: %s\n", Panel.error().c_str());
     }
+
     if (!MenuArt)
     {
         std::fprintf(stderr, "No menus: %s\n", MenuArt.error().c_str());

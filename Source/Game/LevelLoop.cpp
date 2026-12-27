@@ -230,6 +230,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
         Inventory.Weight = Class.Weight;
         Inventory.ShieldUpStep = Class.ShieldUpStep;
     }
+
     if (PlayerObject)
     {
         std::expected<FMovementClass, std::string> Class = ReadMovementClass(*PlayerObject);
@@ -576,6 +577,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
     {
         Renderer.ResetGamma();
     }
+
     std::optional<int> LiftFadeStep;
     int32_t FinaleTimer = 0;
     int32_t FinaleFlashTimer = 0;
@@ -612,6 +614,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                 Values.SurpriseTimes.push_back(Surprise.Timeout);
             }
         }
+
         if (Player)
         {
             Values.Speed = Player->SpeedMagnitude;
@@ -676,6 +679,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
     {
         AnnounceLevel();
     }
+
     bool bPauseKeyDown = ActionDown(EAction::Pause);
     // The forward input of the last step, which a blocked motor answers with start-engine.wav, and the surprise whose tune plays.
     bool bThrustInput = false;
@@ -2999,6 +3003,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                 Renderer.SetGamma({ Ramp, Ramp, Ramp });
             }
         }
+
         // EngineRunLevel with Gamma FX, while no lift takes the player and on a frame with an offset set: a living player's ramp is the user's gamma plus the offsets, which then step one toward zero,
         // and once all three are zero the ramp is the user's gamma again; Darken leaves both alone. A dead player's ramp is the offsets alone, which stay.
         else if (std::array<int32_t, 3>& Gamma = Inventory.Surprises.Gamma;
