@@ -1178,6 +1178,8 @@ const FObjectBody* StepPlayer(FPlayerState& Player, const FMovementClass& Class,
 void ThrowPlayerBounceSpark(FCombat& Combat, const FPlayerState& Player, ESurprise Active);
 // Spawns a visual-only smoke or spark puff on a downed co-op ship from the level's loaded effects.
 void SpawnDownSpark(FCombat& Combat, FCollisionPoint Position, float Altitude);
+// Spawns a small zero-damage explosion when a co-op ship goes down, playing its sprite and positional sound.
+void SpawnDownBurst(FCombat& Combat, FCollisionPoint Position, float Altitude);
 // Moves pushed bodies for one step, in object order. They run into the player like into any object, hurt it by their knocks, and a pushed mine goes off against it;
 // returns how far those mines push the player.
 // Actors look for the player, patrol, chase and shoot, then move like the player with the resulting command. Without combat they only patrol.

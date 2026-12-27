@@ -5008,7 +5008,7 @@ std::expected<FCombat, std::string> CreateCombat(FLevel& Level, const FLevelObje
         Body.Turret = Turret;
     }
 
-    std::vector<std::string> EffectNames = { std::string(GroundImpactEffect), std::string(WaterSplashEffect) };
+    std::vector<std::string> EffectNames = { std::string(GroundImpactEffect), std::string(WaterSplashEffect), "explosion" };
     EffectNames.insert(EffectNames.end(), PinballSparks.begin(), PinballSparks.end());
     for (const FAmmoClass& Ammo : Combat.AmmoClasses)
     {
@@ -5206,6 +5206,16 @@ void SpawnDownSpark(FCombat& Combat, const FCollisionPoint Position, const float
         .Y = Position.Y + std::sin(Angle) * Spread * 0.5f,
     };
     SpawnEffect(Combat, Chosen, Spot, Altitude);
+}
+
+void SpawnDownBurst(FCombat& Combat, const FCollisionPoint Position, const float Altitude)
+{
+    const size_t Before = Combat.Effects.size();
+    SpawnEffect(Combat, "explosion", Position, Altitude);
+    if (Combat.Effects.size() == Before)
+    {
+        SpawnDownSpark(Combat, Position, Altitude);
+    }
 }
 
 void ExplodePlayer(FCombat& Combat, const FCollisionPoint Position, const float Altitude, const size_t PlayerObject)

@@ -6103,9 +6103,31 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                 Owned.Ammo[Stock].Count = Sent.Ammo[Stock];
             }
 
+            const bool bWasDown = Each->DownTimer.has_value();
             Each->DownTimer = Sent.bDown ? std::optional<int32_t>(1) : std::nullopt;
             Each->bNetDead = Sent.bDead;
             Each->State->bDying = Sent.bDown || Sent.bDead || Each->DeathTimer.has_value();
+            if (Sent.bDown && !bWasDown)
+            {
+                if (Combat && Each->Object)
+                {
+                    SpawnDownBurst(*Combat, Each->State->Position, float(Each->Object->Altitude));
+                }
+
+                if (Each == &Local)
+                {
+                    if (GameAudio)
+                    {
+                        GameAudio->StopMotor();
+                        GameAudio->PlayFinaleFlash();
+                    }
+
+                    constexpr uint32_t DownVoiceDelay = 250;
+                    constexpr uint32_t DownVoiceDuration = 1500;
+                    constexpr uint32_t DownVoiceHold = 3000;
+                    QueueVoice(EVoice::Help, DownVoiceDelay, DownVoiceDuration, DownVoiceHold);
+                }
+            }
         }
 
         // Players the host no longer has have left.
@@ -7036,6 +7058,21 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                                 Each.ReviveTime = 0;
                                 Each.State->bDying = true;
                                 Owned.Energy = 0.f;
+                                SpawnDownBurst(*Combat, Each.State->Position, float(Each.Object->Altitude));
+                                if (bLocal)
+                                {
+                                    if (GameAudio)
+                                    {
+                                        GameAudio->StopMotor();
+                                        GameAudio->PlayFinaleFlash();
+                                    }
+
+                                    constexpr uint32_t DownVoiceDelay = 250;
+                                    constexpr uint32_t DownVoiceDuration = 1500;
+                                    constexpr uint32_t DownVoiceHold = 3000;
+                                    QueueVoice(EVoice::Help, DownVoiceDelay, DownVoiceDuration, DownVoiceHold);
+                                }
+
                                 SayToPlayers(Each, Format("You are down !\nStay close to a teammate\nto get back up."), Format("%s is down !\nGet close to bring them back.", NameOf(Each)), DownColor);
                             }
 
