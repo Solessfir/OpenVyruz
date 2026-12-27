@@ -201,12 +201,14 @@ std::vector<Font::FPlacedGlyph> Font::LayoutText(const FFont& Font, const std::s
         const FGlyph* const Glyph = Character != Space && Index < Font.Glyphs.size() ? &Font.Glyphs[Index] : nullptr;
         return Glyph && Glyph->Base.BitmapIndex != 0 ? Glyph : nullptr;
     };
+
     const auto WidthOf = [&](const FGlyph& Glyph) { return Glyph.Base.BitmapIndex <= BitmapWidths.size() ? int32_t(BitmapWidths[Glyph.Base.BitmapIndex - 1]) : 0; };
     const auto AdvanceOf = [&](const FGlyph* const Glyph)
     {
         const int32_t Width = Glyph ? WidthOf(*Glyph) : 0;
         return Width == 0 || !bProportional ? Font.Advance : Font.CharSpacing + Width;
     };
+
     const auto IsWordEnd = [](const char Character) { return Character == Space || Character == Tab || uint8_t(Character) < uint8_t(FirstPrintable); };
 
     std::vector<FPlacedGlyph> Placed;
@@ -218,6 +220,7 @@ std::vector<Font::FPlacedGlyph> Font::LayoutText(const FFont& Font, const std::s
         Cursor = X;
         Line += Font.LineHeight + (bProportional ? Font.LineGap : 0);
     };
+
     for (size_t Index = 0; Index < Text.size(); ++Index)
     {
         const char Character = Text[Index];

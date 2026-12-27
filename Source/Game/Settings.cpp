@@ -67,12 +67,14 @@ FSettings LoadSettings(FResourceArchive& Archive, const std::filesystem::path& C
         std::from_chars(Value.data(), Value.data() + Value.size(), Result);
         return Result;
     };
+
     constexpr std::string_view Blanks = " \t\r";
     const auto Trim = [&](std::string_view Value)
     {
         Value.remove_prefix(std::min(Value.size(), Value.find_first_not_of(Blanks)));
         return Value.substr(0, Value.find_last_not_of(Blanks) + 1);
     };
+
     // "%d, %d, %d" and the like.
     const auto Numbers = [&](const std::string_view Value, const std::span<int32_t> Out)
     {
@@ -88,6 +90,7 @@ FSettings LoadSettings(FResourceArchive& Archive, const std::filesystem::path& C
 
         return Count == Out.size();
     };
+
     const auto Lower = [](std::string_view Text)
     {
         std::string Result(Text);
@@ -213,6 +216,7 @@ void SaveSettings(const FSettings& Settings)
     {
         Text += std::format("{}\t = {}, {}, {}\n", Key, Values[0], Values[1], Values[2]);
     };
+
     Line("absolute-command", Settings.bAbsolute);
     Text += Settings.Device == EInputDevice::Mouse ? "use-mouse = 1\n" : Settings.Device == EInputDevice::Joypad ? "use-joystick = 1\n" : "use-keyboard = 1\n";
     Text += "\n# * Audio\n#\n";

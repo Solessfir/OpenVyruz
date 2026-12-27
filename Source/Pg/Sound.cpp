@@ -337,6 +337,7 @@ bool Sound::FMixer::Open(const FOutputFormat& InFormat)
     {
         Mix(*static_cast<FMixer*>(Output->pUserData), static_cast<float*>(Frames), FrameCount);
     };
+
     if (ma_device_init(nullptr, &Config, &Device->Device) != MA_SUCCESS)
     {
         Device.reset();

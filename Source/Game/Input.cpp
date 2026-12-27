@@ -485,6 +485,7 @@ void StepGamepad(const uint32_t NowMilliseconds)
 
         bTap = !PadDown(Button) && bWasDown && !bHeldOut;
     };
+
     TapOrHold(GLFW_GAMEPAD_BUTTON_BACK, Pad.BackDownAt, Pad.bBackHeldOut, Pad.bBackTap, Pad.bBackHold);
     TapOrHold(GLFW_GAMEPAD_BUTTON_START, Pad.StartDownAt, Pad.bStartHeldOut, Pad.bStartTap, Pad.bStartHold);
 

@@ -104,6 +104,7 @@ std::optional<size_t> ArrowItem(const FMenu& Menu, const FMenuState& State, cons
 
             return std::nullopt;
         };
+
         const std::optional<int32_t> Found = Search(Item + Direction);
         const std::optional<int32_t> Wrapped = Found ? Found : Search(bDown ? 0 : Count - 1);
         Item = Wrapped.value_or(Item);
@@ -272,6 +273,7 @@ std::vector<FHudSprite> FMenuArt::Draw(const FMenu& Menu, FMenuState& State) con
             Out.push_back({ .Sheet = Sheet, .Frame = Animation.Frames[Frame - 1], .X = float(X), .Y = float(Y) });
         }
     };
+
     if (Background)
     {
         DrawFrame(EHudSheet::Menu, *Background, 1, 0, 0);
@@ -411,6 +413,7 @@ void FMenuArt::DrawSlider(std::vector<FHudSprite>& Out, const FMenu& Menu, FMenu
         Copy.CharSpacing = 1;
         return Copy;
     };
+
     const Font::FFont Filled = Monospaced(Menu.HighlightFont);
     const Font::FFont Empty = Monospaced(Menu.ItemFont);
     const int32_t Marks = Value * SliderMarks / SliderMax;

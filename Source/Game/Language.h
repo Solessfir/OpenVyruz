@@ -46,6 +46,7 @@ std::string Format(const std::string_view English, const TArguments&... Argument
             return std::string_view(Argument);
         }
     };
+
     const FFormatArgument Converted[] = { Convert(Arguments)..., FFormatArgument() };
     return FormatText(English, std::span(Converted, sizeof...(Arguments)));
 }

@@ -382,6 +382,7 @@ std::vector<uint8_t> Gaf::LzssEncode(const std::span<const uint8_t> Input)
         const uint32_t Key = uint32_t(Input[Index]) | uint32_t(Input[Index + 1]) << 8 | uint32_t(Input[Index + 2]) << 16;
         return (Key * HashMultiplier) >> (32 - HashBits);
     };
+
     const auto Insert = [&](const size_t Index)
     {
         if (Index + MinMatch <= Input.size())
@@ -510,6 +511,7 @@ std::vector<uint8_t> Gaf::WriteContainer(const std::span<const FContainerEntry> 
         const auto* const Bytes = reinterpret_cast<const uint8_t*>(&Value);
         Out.insert(Out.end(), Bytes, Bytes + sizeof(Value));
     };
+
     Append(FRecordHeader{ .Tag = Tag("GAF_"), .Size = uint32_t(DataStart + DataSize), .Version = VersionMagic, .Extra = ChildCount });
     Append(FRecordHeader{ .Tag = Tag("HEAD"), .Size = uint32_t(HeadSize), .Version = VersionMagic, .Extra = uint32_t(Entries.size()) });
     size_t EntryOffset = DataStart + sizeof(FRecordHeader);
@@ -889,6 +891,7 @@ bool Gaf::WriteAnimations(std::vector<FContainerEntry>& Entries, const std::span
         const auto* const Bytes = reinterpret_cast<const uint8_t*>(&Value);
         Out.insert(Out.end(), Bytes, Bytes + sizeof(Value));
     };
+
     for (size_t Index = 0; Index < Animations.size(); ++Index)
     {
         const FAnimation& Animation = Animations[Index];

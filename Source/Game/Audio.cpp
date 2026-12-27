@@ -375,6 +375,7 @@ void FAudio::UpdateWeapon(const FWeaponClass& Weapon, bool& bStarting, bool& bSo
             Mixer.Stop(ChannelBit(Channel));
         }
     };
+
     const auto Restart = [&](const std::string& Name, const bool bLoop)
     {
         if (!bAll && bPlaying)

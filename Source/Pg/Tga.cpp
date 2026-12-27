@@ -202,6 +202,7 @@ std::optional<std::vector<uint8_t>> EncodeTga(const FTgaImage& Image, const std:
             Out.insert(Out.end(), Footer.begin(), Footer.end());
         }
     };
+
     if (Header.ImageType == UncompressedTrueColor)
     {
         Out.insert(Out.end(), Stored.begin(), Stored.end());
@@ -217,6 +218,7 @@ std::optional<std::vector<uint8_t>> EncodeTga(const FTgaImage& Image, const std:
     {
         return std::equal(PixelsData + A * BytesPerPixel, PixelsData + (A + 1) * BytesPerPixel, PixelsData + B * BytesPerPixel);
     };
+
     for (size_t RowStart = 0; RowStart < Stored.size() / BytesPerPixel; RowStart += RowPixels)
     {
         const size_t RowEnd = RowStart + RowPixels;

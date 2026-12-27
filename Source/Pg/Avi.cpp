@@ -214,6 +214,7 @@ std::optional<FMovie> Read(const std::span<const uint8_t> File)
 
         return true;
     };
+
     // Interleaved files may group chunks in rec lists.
     const bool bChunks = ForEachChunk(*Chunks, [&](const uint32_t Id, const std::span<const uint8_t> Payload, const bool bList)
     {
