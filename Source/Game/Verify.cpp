@@ -12,7 +12,6 @@
 #include <array>
 #include <cstdio>
 #include <format>
-#include <ranges>
 #include <unordered_map>
 #include <utility>
 

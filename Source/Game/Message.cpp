@@ -1,7 +1,5 @@
 #include "Game/Message.h"
 
-#include "Game/Engine.h"
-
 #include <algorithm>
 
 namespace
