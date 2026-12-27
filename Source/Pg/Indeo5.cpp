@@ -693,6 +693,11 @@ std::expected<void, std::string> DecodeBand(FBitReader& Reader, FPlane& Plane, c
                     Run = int32_t(Codebook.Decode(Reader)) + 1;
                     const uint32_t Low = Codebook.Decode(Reader);
                     const uint32_t High = Codebook.Decode(Reader);
+                    if (Reader.IsOverrun() || Low >= (1u << EscapeLowBits) || High >= (1u << EscapeLowBits))
+                    {
+                        return std::unexpected("bad escape symbol");
+                    }
+
                     Value = ToSigned(High << EscapeLowBits | Low);
                 }
                 else

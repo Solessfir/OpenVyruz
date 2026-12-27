@@ -155,7 +155,10 @@ std::optional<std::vector<uint8_t>> EncodeTga(const FTgaImage& Image, const std:
     const size_t Start = sizeof(FTgaHeader) + Source->IdLength;
     // A 16-bit file's top bit is an attribute the game ignores; the original's first pixel says how it was set.
     constexpr uint16_t AttributeBit = 0x8000;
-    const uint16_t Attribute = BytesPerPixel == Rgb555Bits / BitsPerByte && Original.size() >= Start + BytesPerPixel ? uint16_t(Original[Start + 1] << BitsPerByte) & AttributeBit : 0;
+    const size_t FirstPixel = Start + (Source->ImageType == CompressedTrueColor ? 1 : 0);
+    const uint16_t Attribute = BytesPerPixel == Rgb555Bits / BitsPerByte && Original.size() >= FirstPixel + BytesPerPixel
+        ? uint16_t(Original[FirstPixel + 1] << BitsPerByte) & AttributeBit
+        : 0;
     constexpr int NarrowShift = 3;
 
     std::vector<uint8_t> Out(sizeof(FTgaHeader));
@@ -209,7 +212,11 @@ std::optional<std::vector<uint8_t>> EncodeTga(const FTgaImage& Image, const std:
     // Run-length packets of at most 128 pixels, never crossing a row as the format asks: a run where a pixel repeats, raw pixels otherwise.
     constexpr size_t MaxPacket = PacketCountMask + 1;
     const size_t RowPixels = Image.Width;
-    const auto Same = [&](const size_t A, const size_t B) { return std::equal(&Stored[A * BytesPerPixel], &Stored[(A + 1) * BytesPerPixel], &Stored[B * BytesPerPixel]); };
+    const uint8_t* const PixelsData = Stored.data();
+    const auto Same = [&](const size_t A, const size_t B)
+    {
+        return std::equal(PixelsData + A * BytesPerPixel, PixelsData + (A + 1) * BytesPerPixel, PixelsData + B * BytesPerPixel);
+    };
     for (size_t RowStart = 0; RowStart < Stored.size() / BytesPerPixel; RowStart += RowPixels)
     {
         const size_t RowEnd = RowStart + RowPixels;
@@ -224,7 +231,7 @@ std::optional<std::vector<uint8_t>> EncodeTga(const FTgaImage& Image, const std:
             if (Run > 1)
             {
                 Out.push_back(uint8_t(RunPacketFlag | (Run - 1)));
-                Out.insert(Out.end(), &Stored[Pixel * BytesPerPixel], &Stored[(Pixel + 1) * BytesPerPixel]);
+                Out.insert(Out.end(), PixelsData + Pixel * BytesPerPixel, PixelsData + (Pixel + 1) * BytesPerPixel);
                 Pixel += Run;
                 continue;
             }
@@ -236,7 +243,7 @@ std::optional<std::vector<uint8_t>> EncodeTga(const FTgaImage& Image, const std:
             }
 
             Out.push_back(uint8_t(Raw - 1));
-            Out.insert(Out.end(), &Stored[Pixel * BytesPerPixel], &Stored[(Pixel + Raw) * BytesPerPixel]);
+            Out.insert(Out.end(), PixelsData + Pixel * BytesPerPixel, PixelsData + (Pixel + Raw) * BytesPerPixel);
             Pixel += Raw;
         }
     }

@@ -254,6 +254,14 @@ std::optional<std::vector<uint8_t>> Gaf::LzssDecode(const std::span<const uint8_
     std::memset(Ring.data(), RingFill, RingStart);
     uint32_t RingPos = RingStart;
 
+    // Valid pg LZSS expands at most 18 bytes per 2-byte match (9x); reject impossible DecodedSize before allocating.
+    constexpr size_t MaxExpansionRatio = 9;
+    constexpr size_t MaxDecodedBytes = 128u << 20;
+    if (OutputSize > MaxDecodedBytes || OutputSize > Input.size() * MaxExpansionRatio + 18)
+    {
+        return std::nullopt;
+    }
+
     std::vector<uint8_t> Output(OutputSize);
     uint8_t* Out = Output.data();
     uint8_t* const OutEnd = Out + OutputSize;
@@ -586,7 +594,8 @@ std::optional<std::vector<uint8_t>> Gaf::WriteBitmaps(const std::span<const uint
     for (size_t Offset = 0; Offset < Original.size();)
     {
         const std::optional<FBitmapHeader> Header = ReadStruct<FBitmapHeader>(Original, Offset);
-        if (!Header || Header->Tag != Tag("BMP_") || Header->PaddedSize > Original.size() - Offset - sizeof(FBitmapHeader))
+        const uint64_t OriginalPixelBytes = uint64_t{ Header->Width } * Header->Height * BytesPerPixel;
+        if (!Header || Header->Tag != Tag("BMP_") || Header->PaddedSize < OriginalPixelBytes || Header->PaddedSize > Original.size() - Offset - sizeof(FBitmapHeader))
         {
             return std::nullopt;
         }

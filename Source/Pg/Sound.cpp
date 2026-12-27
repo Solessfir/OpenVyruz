@@ -475,7 +475,7 @@ double Sound::FMixer::SecondsLeft(const FChannel& Channel)
 uint32_t Sound::FMixer::Play(std::shared_ptr<const FSample> Sample, const bool bLoop, const uint32_t Priority, const uint32_t Mask,
     const std::optional<int> Volume, const std::optional<int> Pan, const float Muffle)
 {
-    if (!Device || !Sample || Sample->FrameCount() == 0)
+    if (!Device || !Sample || Sample->FrameCount() == 0 || Sample->Rate == 0)
     {
         return 0;
     }
@@ -591,10 +591,22 @@ void Sound::FMixer::SetMuffle(const uint32_t Channel, const float Muffle)
 
 void Sound::FMixer::SetReverb(const std::optional<FReverbPreset>& Preset, const uint32_t SendMask)
 {
+    uint32_t Rate = 0;
+    {
+        const std::scoped_lock Lock(Mutex);
+        Rate = OutputRate;
+    }
+
+    // Build the 24 delay-line buffers off the audio lock so the real-time callback never stalls on heap allocation.
+    std::unique_ptr<FReverb> Built = Preset && Rate != 0 ? std::make_unique<FReverb>(Rate, *Preset) : nullptr;
     const std::scoped_lock Lock(Mutex);
     ReverbPreset = Preset;
     ReverbMask = SendMask;
-    RebuildReverb();
+    Reverb = std::move(Built);
+    if (OutputRate != Rate)
+    {
+        RebuildReverb();
+    }
 }
 
 void Sound::FMixer::RebuildReverb()
