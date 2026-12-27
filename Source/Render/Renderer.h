@@ -38,6 +38,15 @@ struct FSpriteSheet
     std::vector<FSpriteFrame> Frames;
 };
 
+// CPU-packed sprite atlas ready to upload to the GPU; PackSpriteSheet builds it on any thread.
+struct FPackedSheet
+{
+    uint32_t Width = 0;
+    uint32_t Height = 0;
+    std::vector<uint32_t> Rgba;
+    std::vector<FSpriteFrame> Frames;
+};
+
 enum class ESpriteBlend : uint8_t
 {
     Opaque,
@@ -74,7 +83,12 @@ public:
     bool Init(GLFWwindow* Window);
     void Shutdown();
 
+    static FPackedSheet PackSpriteSheet(const std::vector<Gaf::FFrame>& Frames);
+    FSpriteSheet UploadSpriteSheet(const FPackedSheet& Packed);
     FSpriteSheet CreateSpriteSheet(const std::vector<Gaf::FFrame>& Frames);
+    // Records subsequent texture uploads into one command buffer and submits them together on EndUploadBatch, avoiding one GPU stall per sheet.
+    void BeginUploadBatch();
+    void EndUploadBatch();
     // Frees every sprite sheet, as a level change does; earlier sheets must not be drawn again.
     void ReleaseSpriteSheets();
     // A 256x256 grey frame, Brightness (0 to 1) of the distance from its middle, 1 at the edge's middle; for the port's lights and screen edges.
@@ -148,6 +162,8 @@ private:
 
     void CreateInstance();
     void CreateDevice();
+    void LoadPipelineCache();
+    void SavePipelineCache();
     void CreatePipeline();
     bool CreateSwapchain();
     void DestroySwapchainResources();
@@ -199,9 +215,12 @@ private:
     VkDescriptorSetLayout DescriptorSetLayout = VK_NULL_HANDLE;
     VkDescriptorPool DescriptorPool = VK_NULL_HANDLE;
     VkPipelineLayout PipelineLayout = VK_NULL_HANDLE;
+    VkPipelineCache PipelineCache = VK_NULL_HANDLE;
     VkPipeline SpritePipelines[static_cast<size_t>(ESpriteBlend::Count)]{};
     VkFormat PipelineFormat = VK_FORMAT_UNDEFINED;
     std::vector<FTexture> Textures;
+    VkCommandBuffer UploadBatchCmd = VK_NULL_HANDLE;
+    std::vector<std::pair<VkBuffer, VkDeviceMemory>> BatchStaging;
 
     FFrame Frames[FramesInFlight];
     uint32_t FrameIndex = 0;

@@ -28,6 +28,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <charconv>
 #include <cctype>
 #include <chrono>
@@ -46,6 +47,7 @@
 #include <ranges>
 #include <span>
 #include <string>
+#include <thread>
 #include <tuple>
 #include <unordered_map>
 #include <utility>
@@ -180,6 +182,23 @@ struct FObjectGaf
     std::vector<Gaf::FAnimation> Animations;
 };
 
+std::optional<FObjectGaf> DecodeObjectGaf(const std::span<const uint8_t> File)
+{
+    std::optional<std::vector<Gaf::FFrame>> Bitmaps = Gaf::LoadFrames(File);
+    if (!Bitmaps)
+    {
+        return std::nullopt;
+    }
+
+    std::optional<std::vector<Gaf::FAnimation>> Animations = Gaf::LoadAnimations(File, Bitmaps->size());
+    if (!Animations)
+    {
+        return std::nullopt;
+    }
+
+    return FObjectGaf{ .Bitmaps = std::move(*Bitmaps), .Animations = std::move(*Animations) };
+}
+
 std::optional<FObjectGaf> LoadObjectGaf(FResourceArchive& Archive, const std::string_view Path)
 {
     const std::optional<std::vector<uint8_t>> File = Archive.Read(Path);
@@ -188,19 +207,7 @@ std::optional<FObjectGaf> LoadObjectGaf(FResourceArchive& Archive, const std::st
         return std::nullopt;
     }
 
-    std::optional<std::vector<Gaf::FFrame>> Bitmaps = Gaf::LoadFrames(*File);
-    if (!Bitmaps)
-    {
-        return std::nullopt;
-    }
-
-    std::optional<std::vector<Gaf::FAnimation>> Animations = Gaf::LoadAnimations(*File, Bitmaps->size());
-    if (!Animations)
-    {
-        return std::nullopt;
-    }
-
-    return FObjectGaf{ .Bitmaps = std::move(*Bitmaps), .Animations = std::move(*Animations) };
+    return DecodeObjectGaf(*File);
 }
 
 // Decodes every .gaf in the archive; any failure means the loader or format notes are wrong.
@@ -1113,7 +1120,96 @@ std::expected<void, std::string> AddObjectSprites(FObjectSprites& Result, FResou
 
 std::expected<FObjectSprites, std::string> CreateObjectSprites(FResourceArchive& Archive, FRenderer& Renderer, const FLevel& Level)
 {
+    // Collect unique object GAF paths, read their raw bytes sequentially, then decode and pack their sprite sheets in parallel across CPU cores.
+    std::vector<std::string> UniquePaths;
+    std::unordered_map<std::string, size_t> Seen;
+    for (const FLevelObject& Object : Level.Objects)
+    {
+        for (const bool bShadow : { true, false })
+        {
+            const std::string& Path = bShadow ? Object.ShadowGafPath : Object.GafPath;
+            const int BaseIndex = bShadow ? Object.ShadowIndex : Object.GafIndex;
+            if (!Path.empty() && BaseIndex != 0 && Seen.try_emplace(Path, UniquePaths.size()).second)
+            {
+                UniquePaths.push_back(Path);
+            }
+        }
+    }
+
+    std::vector<std::optional<std::vector<uint8_t>>> RawFiles(UniquePaths.size());
+    for (size_t Index = 0; Index < UniquePaths.size(); ++Index)
+    {
+        RawFiles[Index] = Archive.Read(UniquePaths[Index]);
+    }
+
+    struct FDecodedSheet
+    {
+        bool bOk = false;
+        FPackedSheet Packed;
+        std::vector<Gaf::FAnimation> Animations;
+    };
+    std::vector<FDecodedSheet> Decoded(UniquePaths.size());
+    std::atomic<size_t> NextIndex{ 0 };
+    const auto Worker = [&]
+    {
+        for (;;)
+        {
+            const size_t Index = NextIndex.fetch_add(1, std::memory_order_relaxed);
+            if (Index >= UniquePaths.size())
+            {
+                break;
+            }
+
+            if (!RawFiles[Index])
+            {
+                continue;
+            }
+
+            if (std::optional<FObjectGaf> Gaf = DecodeObjectGaf(*RawFiles[Index]))
+            {
+                Decoded[Index].Packed = FRenderer::PackSpriteSheet(Gaf->Bitmaps);
+                Decoded[Index].Animations = std::move(Gaf->Animations);
+                Decoded[Index].bOk = true;
+            }
+        }
+    };
+
+    const size_t ThreadCount = std::min(UniquePaths.size(), std::max<size_t>(1, std::thread::hardware_concurrency()));
+    if (ThreadCount > 1)
+    {
+        std::vector<std::thread> Threads;
+        Threads.reserve(ThreadCount - 1);
+        for (size_t Index = 1; Index < ThreadCount; ++Index)
+        {
+            Threads.emplace_back(Worker);
+        }
+
+        Worker();
+        for (std::thread& Thread : Threads)
+        {
+            Thread.join();
+        }
+    }
+    else
+    {
+        Worker();
+    }
+
     FObjectSprites Result;
+    Result.Sheets.reserve(UniquePaths.size());
+    Result.Animations.reserve(UniquePaths.size());
+    for (size_t Index = 0; Index < UniquePaths.size(); ++Index)
+    {
+        if (!Decoded[Index].bOk)
+        {
+            return std::unexpected("Cannot decode object GAF " + UniquePaths[Index]);
+        }
+
+        Result.SheetIndices.emplace(UniquePaths[Index], Result.Sheets.size());
+        Result.Sheets.push_back(Renderer.UploadSpriteSheet(Decoded[Index].Packed));
+        Result.Animations.push_back(std::move(Decoded[Index].Animations));
+    }
+
     for (size_t ObjectIndex = 0; ObjectIndex < Level.Objects.size(); ++ObjectIndex)
     {
         if (std::expected<void, std::string> Added = AddObjectSprites(Result, Archive, Renderer, Level, ObjectIndex); !Added)
@@ -1674,7 +1770,10 @@ struct FMenuSheets
 
 FMenuSheets CreateMenuSheets(FRenderer& Renderer, const FMenuArt& Art)
 {
-    return { .Menu = Renderer.CreateSpriteSheet(Art.GetBitmaps(EHudSheet::Menu)), .VMenu = Renderer.CreateSpriteSheet(Art.GetBitmaps(EHudSheet::VMenu)) };
+    Renderer.BeginUploadBatch();
+    FMenuSheets Sheets{ .Menu = Renderer.CreateSpriteSheet(Art.GetBitmaps(EHudSheet::Menu)), .VMenu = Renderer.CreateSpriteSheet(Art.GetBitmaps(EHudSheet::VMenu)) };
+    Renderer.EndUploadBatch();
+    return Sheets;
 }
 
 // RunMenu at 00421050: steps and draws a menu until an item is chosen, or nullopt when the window closes.
@@ -4593,12 +4692,23 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
 
     // Level view: MAP_ layers drawn bottom-up with the placed objects.
     // The player drives with the original movement code; levels without a player fall back to scrolling with the arrow keys.
-    const FSpriteSheet Blocks = Renderer.CreateSpriteSheet(Level->Blocks);
+    struct FUploadBatchGuard
+    {
+        FRenderer& Renderer;
+        explicit FUploadBatchGuard(FRenderer& InRenderer) : Renderer(InRenderer) { Renderer.BeginUploadBatch(); }
+        ~FUploadBatchGuard() { Renderer.EndUploadBatch(); }
+    };
+    FPackedSheet PackedBlocks;
+    std::thread PackBlocksThread([&] { PackedBlocks = FRenderer::PackSpriteSheet(Level->Blocks); });
+    std::optional<FUploadBatchGuard> UploadBatch(std::in_place, Renderer);
     std::expected<FObjectSprites, std::string> Objects = CreateObjectSprites(Archive, Renderer, *Level);
+    PackBlocksThread.join();
     if (!Objects)
     {
         return std::unexpected(Objects.error());
     }
+
+    const FSpriteSheet Blocks = Renderer.UploadSpriteSheet(PackedBlocks);
 
     constexpr double ScrollSpeed = 600.0;
     const float MapWidth = float(Level->GridWidth * BlockWidth);
@@ -4697,6 +4807,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
     }
 
     const FSpriteSheet ColorSheet = Renderer.CreateSpriteSheet(RadarPixels);
+    UploadBatch.reset();
     FPlayerInventory& Inventory = Local.Inventory;
     Inventory = Carried ? Carried->Inventory : PlayerObject ? CreateInventory(*PlayerObject) : FPlayerInventory{};
     // A carried or saved inventory takes the class's absorptions and weight from this level's player.
@@ -9332,8 +9443,30 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
         return bFrameLoop && Collision && Movement && Paths && Demo && Combat && Patrols && Doors && SessionCheck && bScores && bBoundKeys && InfoScreens ? 0 : 1;
     }
 
+    FSettings Settings = LoadSettings(Archive, DataPath->parent_path());
+    // Overlap audio device init and panel/menu GAF decoding with GLFW + Vulkan init on the main thread.
+    std::expected<FPanel, std::string> Panel = std::unexpected(std::string("unloaded"));
+    std::expected<FMenuArt, std::string> MenuArt = std::unexpected(std::string("unloaded"));
+    FAudio Audio(Archive);
+    bool bAudioOpened = false;
+    std::thread StartupThread([&]
+    {
+        if (FResourceArchive BgArchive; BgArchive.Open(*DataPath))
+        {
+            Panel = FPanel::Load(BgArchive);
+            MenuArt = FMenuArt::Load(BgArchive);
+        }
+
+        bAudioOpened = Audio.Open(Settings.SoundFormat);
+        if (bAudioOpened)
+        {
+            Audio.Apply(Settings.Audio);
+        }
+    });
+
     if (!glfwInit())
     {
+        StartupThread.join();
         std::fprintf(stderr, "glfwInit failed\n");
         return 1;
     }
@@ -9363,6 +9496,7 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
     GLFWwindow* const Window = glfwCreateWindow(WindowedPlace.Width, WindowedPlace.Height, "Vyruz", nullptr, nullptr);
     if (!Window)
     {
+        StartupThread.join();
         std::fprintf(stderr, "glfwCreateWindow failed\n");
         return 1;
     }
@@ -9386,18 +9520,16 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
     glfwShowWindow(Window);
     glfwFocusWindow(Window);
 #endif
-    std::expected<FPanel, std::string> Panel = FPanel::Load(Archive);
+    StartupThread.join();
     if (!Panel)
     {
         std::fprintf(stderr, "No panel: %s\n", Panel.error().c_str());
     }
-    std::expected<FMenuArt, std::string> MenuArt = FMenuArt::Load(Archive);
     if (!MenuArt)
     {
         std::fprintf(stderr, "No menus: %s\n", MenuArt.error().c_str());
     }
 
-    FSettings Settings = LoadSettings(Archive, DataPath->parent_path());
     // The co-op link lives for the whole run; a client plays the levels the host announces.
     std::unique_ptr<FCoopLink> Coop;
     if (bHostCoop && JoinAddress)
@@ -9431,12 +9563,9 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
         Panel->SetDetails(Settings.Details);
     }
 
-    // VzRun at 00446e20 opens the sound (VzOpenSound (004477e0)) and applies the volumes; the music waits for the story page and the intro.
-    FAudio Audio(Archive);
-    if (Audio.Open(Settings.SoundFormat))
+    if (bAudioOpened)
     {
         GameAudio = &Audio;
-        Audio.Apply(Settings.Audio);
     }
 
     GameFolder = DataPath->parent_path();

@@ -5,6 +5,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
 
 namespace
 {
@@ -156,8 +158,95 @@ bool FRenderer::Init(GLFWwindow* const InWindow)
     CreateInstance();
     Check(glfwCreateWindowSurface(Instance, Window, nullptr, &Surface), "glfwCreateWindowSurface");
     CreateDevice();
+    LoadPipelineCache();
     bSwapchainValid = CreateSwapchain();
     return true;
+}
+
+namespace
+{
+std::filesystem::path PipelineCachePath()
+{
+#ifdef _WIN32
+    if (const char* const Local = std::getenv("LOCALAPPDATA"); Local && *Local)
+    {
+        return std::filesystem::path(Local) / "OpenVyruz" / "pipeline.cache";
+    }
+#else
+    if (const char* const Cache = std::getenv("XDG_CACHE_HOME"); Cache && *Cache)
+    {
+        return std::filesystem::path(Cache) / "OpenVyruz" / "pipeline.cache";
+    }
+
+    if (const char* const Home = std::getenv("HOME"); Home && *Home)
+    {
+        return std::filesystem::path(Home) / ".cache" / "OpenVyruz" / "pipeline.cache";
+    }
+#endif
+    return {};
+}
+}
+
+void FRenderer::LoadPipelineCache()
+{
+    std::vector<uint8_t> Data;
+    if (const std::filesystem::path Path = PipelineCachePath(); !Path.empty())
+    {
+        std::ifstream File(Path, std::ios::binary | std::ios::ate);
+        if (File)
+        {
+            const std::streamsize Size = File.tellg();
+            if (Size > 0)
+            {
+                Data.resize(size_t(Size));
+                File.seekg(0);
+                if (!File.read(reinterpret_cast<char*>(Data.data()), Size))
+                {
+                    Data.clear();
+                }
+            }
+        }
+    }
+
+    const VkPipelineCacheCreateInfo CacheInfo{
+        .sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO,
+        .initialDataSize = Data.size(),
+        .pInitialData = Data.empty() ? nullptr : Data.data(),
+    };
+    if (vkCreatePipelineCache(Device, &CacheInfo, nullptr, &PipelineCache) != VK_SUCCESS)
+    {
+        PipelineCache = VK_NULL_HANDLE;
+    }
+}
+
+void FRenderer::SavePipelineCache()
+{
+    if (PipelineCache == VK_NULL_HANDLE)
+    {
+        return;
+    }
+
+    const std::filesystem::path Path = PipelineCachePath();
+    if (!Path.empty())
+    {
+        size_t Size = 0;
+        if (vkGetPipelineCacheData(Device, PipelineCache, &Size, nullptr) == VK_SUCCESS && Size > 0)
+        {
+            std::vector<uint8_t> Data(Size);
+            if (vkGetPipelineCacheData(Device, PipelineCache, &Size, Data.data()) == VK_SUCCESS && Size > 0)
+            {
+                std::error_code Error;
+                std::filesystem::create_directories(Path.parent_path(), Error);
+                std::filesystem::path Temp = Path;
+                Temp += ".tmp";
+                if (std::ofstream File(Temp, std::ios::binary); File.write(reinterpret_cast<const char*>(Data.data()), std::streamsize(Size)))
+                {
+                    File.close();
+                    std::filesystem::rename(Temp, Path, Error);
+                }
+            }
+        }
+    }
 }
 
 void FRenderer::CreateInstance()
@@ -511,7 +600,7 @@ void FRenderer::CreatePipeline()
         // The view's alpha marks what glows for Bloom: an additive sprite sets it, an opaque one clears it, and one blended by alpha covers it by as much.
         BlendAttachment.srcAlphaBlendFactor = bAdditive ? VK_BLEND_FACTOR_ONE : VK_BLEND_FACTOR_ZERO;
         BlendAttachment.dstAlphaBlendFactor = bOpaque ? VK_BLEND_FACTOR_ZERO : bAlpha ? VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA : VK_BLEND_FACTOR_ONE;
-        Check(vkCreateGraphicsPipelines(Device, VK_NULL_HANDLE, 1, &PipelineInfo, nullptr, &SpritePipelines[Index]), "vkCreateGraphicsPipelines");
+        Check(vkCreateGraphicsPipelines(Device, PipelineCache, 1, &PipelineInfo, nullptr, &SpritePipelines[Index]), "vkCreateGraphicsPipelines");
     }
 
     vkDestroyShaderModule(Device, VertexModule, nullptr);
@@ -546,7 +635,7 @@ void FRenderer::CreatePipeline()
     BlurInfo.pStages = BlurStages;
     BlurInfo.pInputAssemblyState = &TriangleList;
     BlurInfo.layout = BlurLayout;
-    Check(vkCreateGraphicsPipelines(Device, VK_NULL_HANDLE, 1, &BlurInfo, nullptr, &BlurViewPipeline), "vkCreateGraphicsPipelines");
+    Check(vkCreateGraphicsPipelines(Device, PipelineCache, 1, &BlurInfo, nullptr, &BlurViewPipeline), "vkCreateGraphicsPipelines");
     // Bloom adds its last pass onto the view's colour.
     BlendAttachment = {
         .blendEnable = VK_TRUE,
@@ -556,13 +645,13 @@ void FRenderer::CreatePipeline()
         .dstAlphaBlendFactor = VK_BLEND_FACTOR_ONE,
         .colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT,
     };
-    Check(vkCreateGraphicsPipelines(Device, VK_NULL_HANDLE, 1, &BlurInfo, nullptr, &BloomPipeline), "vkCreateGraphicsPipelines");
+    Check(vkCreateGraphicsPipelines(Device, PipelineCache, 1, &BlurInfo, nullptr, &BloomPipeline), "vkCreateGraphicsPipelines");
     BlendAttachment.blendEnable = VK_FALSE;
     BlendAttachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
     BlurInfo.pNext = &ChainRenderingInfo;
     BlurInfo.pDepthStencilState = nullptr;
     BlurInfo.pDynamicState = &ChainDynamicState;
-    Check(vkCreateGraphicsPipelines(Device, VK_NULL_HANDLE, 1, &BlurInfo, nullptr, &BlurPipeline), "vkCreateGraphicsPipelines");
+    Check(vkCreateGraphicsPipelines(Device, PipelineCache, 1, &BlurInfo, nullptr, &BlurPipeline), "vkCreateGraphicsPipelines");
     vkDestroyShaderModule(Device, VertexModule, nullptr);
     vkDestroyShaderModule(Device, FragmentModule, nullptr);
 
@@ -588,10 +677,11 @@ void FRenderer::CreatePipeline()
     AberrationInfo.pStages = AberrationStages;
     AberrationInfo.pInputAssemblyState = &TriangleList;
     AberrationInfo.layout = BlurLayout;
-    Check(vkCreateGraphicsPipelines(Device, VK_NULL_HANDLE, 1, &AberrationInfo, nullptr, &AberrationPipeline), "vkCreateGraphicsPipelines");
+    Check(vkCreateGraphicsPipelines(Device, PipelineCache, 1, &AberrationInfo, nullptr, &AberrationPipeline), "vkCreateGraphicsPipelines");
     vkDestroyShaderModule(Device, VertexModule, nullptr);
     vkDestroyShaderModule(Device, FragmentModule, nullptr);
     PipelineFormat = SwapchainFormat;
+    SavePipelineCache();
 }
 
 void FRenderer::DestroySwapchainResources()
@@ -806,7 +896,58 @@ uint32_t FRenderer::FindMemoryType(const uint32_t TypeBits, const VkMemoryProper
     std::exit(1);
 }
 
-// Staging copy through a one-off command buffer that waits for the queue: textures are uploaded while loading, and video frames 30 times a second.
+void FRenderer::BeginUploadBatch()
+{
+    if (UploadBatchCmd != VK_NULL_HANDLE)
+    {
+        return;
+    }
+
+    const VkCommandBufferAllocateInfo CmdAlloc{
+        .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+        .commandPool = CommandPool,
+        .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
+        .commandBufferCount = 1,
+    };
+    Check(vkAllocateCommandBuffers(Device, &CmdAlloc, &UploadBatchCmd), "vkAllocateCommandBuffers");
+    const VkCommandBufferBeginInfo BeginInfo{
+        .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
+        .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT,
+    };
+    vkBeginCommandBuffer(UploadBatchCmd, &BeginInfo);
+}
+
+void FRenderer::EndUploadBatch()
+{
+    if (UploadBatchCmd == VK_NULL_HANDLE)
+    {
+        return;
+    }
+
+    vkEndCommandBuffer(UploadBatchCmd);
+    if (!BatchStaging.empty())
+    {
+        const VkSubmitInfo SubmitInfo{
+            .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
+            .commandBufferCount = 1,
+            .pCommandBuffers = &UploadBatchCmd,
+        };
+        Check(vkQueueSubmit(Queue, 1, &SubmitInfo, VK_NULL_HANDLE), "vkQueueSubmit");
+        vkQueueWaitIdle(Queue);
+        for (const auto& [Buffer, Memory] : BatchStaging)
+        {
+            vkDestroyBuffer(Device, Buffer, nullptr);
+            vkFreeMemory(Device, Memory, nullptr);
+        }
+
+        BatchStaging.clear();
+    }
+
+    vkFreeCommandBuffers(Device, CommandPool, 1, &UploadBatchCmd);
+    UploadBatchCmd = VK_NULL_HANDLE;
+}
+
+// Staging copy into the active upload batch, or a one-off command buffer that waits for the queue when uploading outside a batch.
 void FRenderer::UploadTexture(const VkImage Image, const uint32_t Width, const uint32_t Height, const std::span<const uint32_t> Rgba, const VkImageLayout From)
 {
     const VkDeviceSize ByteSize = Rgba.size_bytes();
@@ -832,19 +973,24 @@ void FRenderer::UploadTexture(const VkImage Image, const uint32_t Width, const u
     std::memcpy(Mapped, Rgba.data(), ByteSize);
     vkUnmapMemory(Device, StagingMemory);
 
-    VkCommandBuffer Cmd;
-    const VkCommandBufferAllocateInfo CmdAlloc{
-        .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
-        .commandPool = CommandPool,
-        .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
-        .commandBufferCount = 1,
-    };
-    Check(vkAllocateCommandBuffers(Device, &CmdAlloc, &Cmd), "vkAllocateCommandBuffers");
-    const VkCommandBufferBeginInfo BeginInfo{
-        .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
-        .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT,
-    };
-    vkBeginCommandBuffer(Cmd, &BeginInfo);
+    const bool bBatched = UploadBatchCmd != VK_NULL_HANDLE;
+    VkCommandBuffer Cmd = UploadBatchCmd;
+    if (!bBatched)
+    {
+        const VkCommandBufferAllocateInfo CmdAlloc{
+            .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO,
+            .commandPool = CommandPool,
+            .level = VK_COMMAND_BUFFER_LEVEL_PRIMARY,
+            .commandBufferCount = 1,
+        };
+        Check(vkAllocateCommandBuffers(Device, &CmdAlloc, &Cmd), "vkAllocateCommandBuffers");
+        const VkCommandBufferBeginInfo BeginInfo{
+            .sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO,
+            .flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT,
+        };
+        vkBeginCommandBuffer(Cmd, &BeginInfo);
+    }
+
     const bool bSampled = From == VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL;
     TransitionImage(Cmd, Image, From, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, bSampled ? VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT : VK_PIPELINE_STAGE_2_NONE,
         bSampled ? VK_ACCESS_2_SHADER_SAMPLED_READ_BIT : VK_ACCESS_2_NONE, VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT);
@@ -855,6 +1001,13 @@ void FRenderer::UploadTexture(const VkImage Image, const uint32_t Width, const u
     vkCmdCopyBufferToImage(Cmd, Staging, Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, 1, &Region);
     TransitionImage(Cmd, Image, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
         VK_PIPELINE_STAGE_2_COPY_BIT, VK_ACCESS_2_TRANSFER_WRITE_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, VK_ACCESS_2_SHADER_SAMPLED_READ_BIT);
+
+    if (bBatched)
+    {
+        BatchStaging.emplace_back(Staging, StagingMemory);
+        return;
+    }
+
     vkEndCommandBuffer(Cmd);
     const VkSubmitInfo SubmitInfo{
         .sType = VK_STRUCTURE_TYPE_SUBMIT_INFO,
@@ -938,12 +1091,12 @@ uint32_t FRenderer::CreateTexture(const uint32_t Width, const uint32_t Height, c
     return static_cast<uint32_t>(Textures.size() - 1);
 }
 
-FSpriteSheet FRenderer::CreateSpriteSheet(const std::vector<Gaf::FFrame>& Frames)
+FPackedSheet FRenderer::PackSpriteSheet(const std::vector<Gaf::FFrame>& Frames)
 {
-    FSpriteSheet Sheet;
+    FPackedSheet Packed;
     if (Frames.empty())
     {
-        return Sheet;
+        return Packed;
     }
 
     // Shelf packing: frames left to right, wrapping into a new row when the sheet width is exceeded.
@@ -952,12 +1105,14 @@ FSpriteSheet FRenderer::CreateSpriteSheet(const std::vector<Gaf::FFrame>& Frames
     {
         SheetWidth = std::max(SheetWidth, Frame.Width + SheetPadding);
     }
+
     struct FPlacement
     {
         uint32_t X;
         uint32_t Y;
     };
     std::vector<FPlacement> Placements;
+    Placements.reserve(Frames.size());
     uint32_t CursorX = 0;
     uint32_t CursorY = 0;
     uint32_t RowHeight = 0;
@@ -969,28 +1124,38 @@ FSpriteSheet FRenderer::CreateSpriteSheet(const std::vector<Gaf::FFrame>& Frames
             CursorY += RowHeight + SheetPadding;
             RowHeight = 0;
         }
+
         Placements.push_back({ CursorX, CursorY });
         CursorX += Frame.Width + SheetPadding;
         RowHeight = std::max(RowHeight, Frame.Height);
     }
-    const uint32_t SheetHeight = CursorY + RowHeight + SheetPadding;
 
-    std::vector<uint32_t> Rgba(size_t{ SheetWidth } * SheetHeight, 0);
+    const uint32_t SheetHeight = CursorY + RowHeight + SheetPadding;
+    Packed.Width = SheetWidth;
+    Packed.Height = SheetHeight;
+    Packed.Rgba.assign(size_t{ SheetWidth } * SheetHeight, 0);
+    Packed.Frames.reserve(Frames.size());
     for (size_t Index = 0; Index < Frames.size(); ++Index)
     {
         const Gaf::FFrame& Frame = Frames[Index];
         const FPlacement Place = { .X = Placements[Index].X + SheetBorder, .Y = Placements[Index].Y + SheetBorder };
-        for (uint32_t Y = 0; Frame.Width != 0 && Frame.Height != 0 && Y < Frame.Height + SheetPadding; ++Y)
+        if (Frame.Width != 0 && Frame.Height != 0)
         {
-            for (uint32_t X = 0; X < Frame.Width + SheetPadding; ++X)
+            for (uint32_t Y = 0; Y < Frame.Height + SheetPadding; ++Y)
             {
-                const uint32_t SourceX = std::clamp(X, SheetBorder, Frame.Width + SheetBorder - 1) - SheetBorder;
                 const uint32_t SourceY = std::clamp(Y, SheetBorder, Frame.Height + SheetBorder - 1) - SheetBorder;
-                const uint16_t Pixel = Frame.Pixels[size_t{ SourceY } * Frame.Width + SourceX];
-                Rgba[size_t{ Placements[Index].Y + Y } * SheetWidth + Placements[Index].X + X] = Pixel == Frame.ColorKey ? 0 : Rgb555ToRgba8(Pixel);
+                const uint16_t* const SrcRow = Frame.Pixels.data() + size_t{ SourceY } * Frame.Width;
+                uint32_t* const DstRow = Packed.Rgba.data() + size_t{ Placements[Index].Y + Y } * SheetWidth + Placements[Index].X;
+                for (uint32_t X = 0; X < Frame.Width + SheetPadding; ++X)
+                {
+                    const uint32_t SourceX = std::clamp(X, SheetBorder, Frame.Width + SheetBorder - 1) - SheetBorder;
+                    const uint16_t Pixel = SrcRow[SourceX];
+                    DstRow[X] = Pixel == Frame.ColorKey ? 0 : Rgb555ToRgba8(Pixel);
+                }
             }
         }
-        Sheet.Frames.push_back({
+
+        Packed.Frames.push_back({
             .U0 = float(Place.X) / SheetWidth,
             .V0 = float(Place.Y) / SheetHeight,
             .U1 = float(Place.X + Frame.Width) / SheetWidth,
@@ -1001,8 +1166,26 @@ FSpriteSheet FRenderer::CreateSpriteSheet(const std::vector<Gaf::FFrame>& Frames
             .TrimY = Frame.TrimY,
         });
     }
-    Sheet.Texture = CreateTexture(SheetWidth, SheetHeight, Rgba);
+
+    return Packed;
+}
+
+FSpriteSheet FRenderer::UploadSpriteSheet(const FPackedSheet& Packed)
+{
+    FSpriteSheet Sheet;
+    if (Packed.Frames.empty())
+    {
+        return Sheet;
+    }
+
+    Sheet.Texture = CreateTexture(Packed.Width, Packed.Height, Packed.Rgba);
+    Sheet.Frames = Packed.Frames;
     return Sheet;
+}
+
+FSpriteSheet FRenderer::CreateSpriteSheet(const std::vector<Gaf::FFrame>& Frames)
+{
+    return UploadSpriteSheet(PackSpriteSheet(Frames));
 }
 
 FSpriteSheet FRenderer::CreateGradientSheet(const std::function<float(float)>& Brightness)
@@ -1768,6 +1951,7 @@ void FRenderer::EndFrame()
 
 void FRenderer::ReleaseSpriteSheets()
 {
+    EndUploadBatch();
     vkDeviceWaitIdle(Device);
     for (const FTexture& Texture : Textures)
     {
@@ -1793,6 +1977,9 @@ void FRenderer::Shutdown()
     vkDestroyPipeline(Device, AberrationPipeline, nullptr);
     vkDestroyPipeline(Device, BloomPipeline, nullptr);
     vkDestroyPipeline(Device, BlurViewPipeline, nullptr);
+    SavePipelineCache();
+    vkDestroyPipelineCache(Device, PipelineCache, nullptr);
+    PipelineCache = VK_NULL_HANDLE;
     vkDestroyPipelineLayout(Device, BlurLayout, nullptr);
     vkDestroyDescriptorPool(Device, BlurPool, nullptr);
     vkDestroyDescriptorSetLayout(Device, BlurSetLayout, nullptr);
