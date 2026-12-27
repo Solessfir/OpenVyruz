@@ -8335,8 +8335,8 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
             }
         }
 
-        // The port's co-op rings, after Sacred's: a flattened ring on the ground under every ship, its outer band the shield left and its inner band the energy
-        // in the panel's red and green, filled clockwise from the top; a downed ship's ring is all dark red. Walls and bodies drawn after it cover it.
+        // The port's co-op rings, after Sacred's: a flattened ring on the ground under every other player's ship, its outer band the shield left and its inner
+        // band the energy in the panel's red and green, filled clockwise from the top; a downed ship's ring is all dark red. Walls and bodies drawn after it cover it.
         if (IsCoop())
         {
             if (!RingSheet)
@@ -8361,7 +8361,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
             };
             for (const FLevelPlayer& Each : Players)
             {
-                if (!Each.State || Each.DeathTimer || (Each.State->bInvisible && &Each != &Local))
+                if (&Each == &Local || !Each.State || Each.DeathTimer || Each.State->bInvisible)
                 {
                     continue;
                 }

@@ -17,7 +17,7 @@ Every player is a level object of the player's class with its own ship, inventor
 
 ## Rings
 
-As in Sacred, every ship in a co-op level stands on a flattened ring drawn on the ground before the walls and bodies: its outer band is the shield left in red and its inner band the energy in green, as the panel's bars show them, filled clockwise from the top over a see-through dark track with a dark rim, and a downed ship's ring is all dark red. The bands are made once, three times finer than the view, and drawn with the renderer's `SoftAlpha` blend, which filters the port's own images smoothly instead of as pixel art. A lone player has none.
+As in Sacred, every teammate's ship in a co-op level stands on a flattened ring drawn on the ground before the walls and bodies: its outer band is the shield left in red and its inner band the energy in green, as the panel's bars show them, filled clockwise from the top over a see-through dark track with a dark rim, and a downed ship's ring is all dark red. The bands are made once, three times finer than the view, and drawn with the renderer's `SoftAlpha` blend, which filters the port's own images smoothly instead of as pixel art. The local player's own ship has none, since its bars are on the panel.
 
 ## Down and back
 
