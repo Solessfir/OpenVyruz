@@ -9,7 +9,7 @@ struct PushConstants
     float4 Diffuse;
     float4 Specular;
     float4 Rotation; // cos, sin, pivot x, pivot y: DrawAnimationFrame turns the frame about the object's position
-    float4 Soft;     // x non-zero: the port's own premultiplied image, filtered smoothly and blended by its alpha
+    float4 Soft;     // x non-zero: premultiplied soft image; yz: texture width, height in texels
 };
 
 [[vk::push_constant]] ConstantBuffer<PushConstants> Push;
@@ -38,10 +38,7 @@ VertexOutput vertexMain(uint VertexIndex : SV_VertexID)
 // Nearest filtering at a non-integer scale gives texels uneven widths that crawl as the view scrolls; this keeps them even and smooths turned sprites.
 float2 PixelArtUv(float2 Uv)
 {
-    float Width;
-    float Height;
-    SpriteTexture.GetDimensions(Width, Height);
-    const float2 Size = float2(Width, Height);
+    const float2 Size = Push.Soft.yz;
     const float2 Texel = Uv * Size;
     const float2 Seam = floor(Texel + 0.5);
     const float2 Footprint = max(fwidth(Texel), 1e-5);
@@ -53,7 +50,7 @@ float4 fragmentMain(VertexOutput Input) : SV_Target
 {
     if (Push.Soft.x > 0.0)
     {
-        const float4 Image = SpriteTexture.Sample(Input.Uv);
+        const float4 Image = SpriteTexture.SampleLevel(Input.Uv, 0.0);
         if (Image.a <= 0.0)
         {
             discard;
@@ -66,7 +63,7 @@ float4 fragmentMain(VertexOutput Input) : SV_Target
     if (Push.OutlineTexel.x > 0.0)
     {
         // The outline covers what the sprite itself covers, which the stencil passes saw, and finds its edge by whole texels.
-        if (SpriteTexture.Sample(Uv).a < 0.5)
+        if (SpriteTexture.SampleLevel(Uv, 0.0).a < 0.5)
         {
             discard;
         }
@@ -84,7 +81,7 @@ float4 fragmentMain(VertexOutput Input) : SV_Target
         {
             const float2 Neighbour = Centre + Steps[Index] * Push.OutlineTexel;
             const bool bInside = all(Neighbour >= Low) && all(Neighbour <= High);
-            if (!bInside || SpriteTexture.Sample(Neighbour).a < 0.5)
+            if (!bInside || SpriteTexture.SampleLevel(Neighbour, 0.0).a < 0.5)
             {
                 Edge = 1.0;
             }
@@ -94,7 +91,7 @@ float4 fragmentMain(VertexOutput Input) : SV_Target
     }
 
     // Color-keyed pixels are uploaded as zero, so dividing by the alpha takes their share out of a blend with an opaque neighbour, and the cut stays on the texel seam.
-    const float4 Color = SpriteTexture.Sample(Uv);
+    const float4 Color = SpriteTexture.SampleLevel(Uv, 0.0);
     if (Color.a < 0.5)
     {
         discard;

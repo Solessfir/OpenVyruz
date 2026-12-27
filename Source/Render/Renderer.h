@@ -13,18 +13,18 @@
 #include <vector>
 
 // The original game renders at 640x480 (VZCONF.TXT video-driver-device-mode); the window letterboxes that space.
-inline constexpr float ScreenWidth = 640.0f;
-inline constexpr float ScreenHeight = 480.0f;
+inline constexpr float ScreenWidth = 640.f;
+inline constexpr float ScreenHeight = 480.f;
 
 // The port's wide view: the original's 480 rows across as many columns as the window's shape gives, never fewer than 640, so a wide window shows more of the level instead of stretching it.
 float WideViewWidth(GLFWwindow* Window);
 
 struct FSpriteFrame
 {
-    float U0 = 0.0f;
-    float V0 = 0.0f;
-    float U1 = 0.0f;
-    float V1 = 0.0f;
+    float U0 = 0.f;
+    float V0 = 0.f;
+    float U1 = 0.f;
+    float V1 = 0.f;
     uint32_t Width = 0;
     uint32_t Height = 0;
     int32_t TrimX = 0;
@@ -80,10 +80,16 @@ enum class EStencilMode : uint8_t
 class FRenderer
 {
 public:
+    FRenderer() = default;
+    FRenderer(const FRenderer&) = delete;
+    FRenderer& operator=(const FRenderer&) = delete;
+    FRenderer(FRenderer&&) = delete;
+    FRenderer& operator=(FRenderer&&) = delete;
+
     bool Init(GLFWwindow* Window);
     void Shutdown();
 
-    static FPackedSheet PackSpriteSheet(const std::vector<Gaf::FFrame>& Frames);
+    static FPackedSheet PackSpriteSheet(std::span<const Gaf::FFrame> Frames);
     FSpriteSheet UploadSpriteSheet(const FPackedSheet& Packed);
     FSpriteSheet CreateSpriteSheet(const std::vector<Gaf::FFrame>& Frames);
     // Records subsequent texture uploads into one command buffer and submits them together on EndUploadBatch, avoiding one GPU stall per sheet.
@@ -168,7 +174,7 @@ private:
     bool CreateSwapchain();
     void DestroySwapchainResources();
     uint32_t FindMemoryType(uint32_t TypeBits, VkMemoryPropertyFlags Properties) const;
-    uint32_t CreateTexture(uint32_t Width, uint32_t Height, const std::vector<uint32_t>& Rgba);
+    uint32_t CreateTexture(uint32_t Width, uint32_t Height, std::span<const uint32_t> Rgba);
     void UploadTexture(VkImage Image, uint32_t Width, uint32_t Height, std::span<const uint32_t> Rgba, VkImageLayout From);
     void DrawGamma();
     const FSpriteSheet& WhitePixel();
@@ -197,6 +203,8 @@ private:
     VkInstance Instance = VK_NULL_HANDLE;
     VkSurfaceKHR Surface = VK_NULL_HANDLE;
     VkPhysicalDevice PhysicalDevice = VK_NULL_HANDLE;
+    VkPhysicalDeviceMemoryProperties MemoryProperties{};
+    std::string CachedDeviceName;
     VkDevice Device = VK_NULL_HANDLE;
     uint32_t QueueFamily = 0;
     VkQueue Queue = VK_NULL_HANDLE;
@@ -205,6 +213,7 @@ private:
     VkSwapchainKHR Swapchain = VK_NULL_HANDLE;
     VkFormat SwapchainFormat = VK_FORMAT_UNDEFINED;
     VkExtent2D SwapchainExtent{};
+    VkExtent2D LastWindowExtent{};
     std::vector<VkImage> SwapchainImages;
     std::vector<VkImageView> SwapchainViews;
     // One per swapchain image, so a semaphore is never reused while the presentation engine still holds it.
@@ -218,6 +227,8 @@ private:
     VkPipelineCache PipelineCache = VK_NULL_HANDLE;
     VkPipeline SpritePipelines[static_cast<size_t>(ESpriteBlend::Count)]{};
     VkFormat PipelineFormat = VK_FORMAT_UNDEFINED;
+    VkPipeline BoundPipeline = VK_NULL_HANDLE;
+    VkDescriptorSet BoundDescriptorSet = VK_NULL_HANDLE;
     std::vector<FTexture> Textures;
     struct FStagingSlab
     {
