@@ -685,6 +685,7 @@ bool IsActionDown(GLFWwindow* const Window, const FBindingTable& Bindings, const
     const FBinding& Binding = Bindings[size_t(Action)];
     const uint32_t Modifier = Binding.Modifier & BindingCodeMask;
     const uint32_t Code = Binding.Code & BindingCodeMask;
+
     if (Code == 0 || !IsCodeDown(Window, Code) || (Modifier != 0 && !IsCodeDown(Window, Modifier)))
     {
         return false;

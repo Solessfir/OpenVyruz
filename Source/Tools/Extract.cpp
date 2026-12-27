@@ -119,6 +119,7 @@ FTarget MapEntry(const std::string_view Name)
         const std::string Level = Stem.substr(0, Stem.find('-'));
         const bool bLevelFile = Extension.starts_with("3d") && Extension != "3dc";
         const bool bPage = Extension == "txt" && Level.size() < Stem.size();
+
         if (bLevelFile || bPage)
         {
             Target.Folder /= "Levels";
@@ -604,6 +605,7 @@ bool ExportGaf(FExtractor& Extractor, FManifestEntry& Entry, const fs::path& Fol
         const fs::path Base = Extractor.Claim(Folder, std::format("Font{}", FontIndex + 1), "fnt");
         std::vector<std::array<uint32_t, 2>> Places;
         std::string PageName;
+
         if (!Members.empty())
         {
             if (!WritePage(Extractor, Entry, Json, fs::path(Base).replace_extension(".png"), Images, Members, &Places))
@@ -634,6 +636,7 @@ bool ExportGaf(FExtractor& Extractor, FManifestEntry& Entry, const fs::path& Fol
             const Font::FGlyph& Glyph = Font.Glyphs[Index];
             const uint8_t Byte = uint8_t(Index + 1);
             const bool bHasBitmap = Visible(Glyph.Base.BitmapIndex);
+
             if (!bHasBitmap && Byte != SpaceCode)
             {
                 continue;
@@ -891,6 +894,7 @@ bool ExportLevel(FExtractor& Extractor, const std::vector<FManifestEntry*>& Entr
     const std::expected<FLevelPropertyBlock, std::string> Objects = ObjectText ? ParseLevelBlocks(ToUtf8(*ObjectText, Page)) : std::unexpected(std::string("no .3do"));
     const std::expected<FLevelPropertyBlock, std::string> Paths = PathText ? ParseLevelBlocks(ToUtf8(*PathText, Page)) : std::unexpected(std::string("no .3dp"));
     const std::expected<FTerrainCollision, std::string> Terrain = BuildTerrainCollision(*Level);
+
     if (!Objects || !Paths || !Terrain)
     {
         return Fail(!Objects ? Objects.error() : !Paths ? Paths.error() : Terrain.error());
@@ -1026,6 +1030,7 @@ bool ExportLevel(FExtractor& Extractor, const std::vector<FManifestEntry*>& Entr
         std::string ClassName(Object.Find("Class-name"));
         float X = 0.f;
         float Y = 0.f;
+
         if (const std::string_view Position = Object.Find("Position"); !Position.empty())
         {
             std::sscanf(std::string(Position).c_str(), "%f , %f", &X, &Y);
@@ -1348,6 +1353,7 @@ int RunExtract(const std::filesystem::path& Input, const std::optional<std::file
     const fs::path GameFolder = bFolder ? Input : Input.parent_path();
     const fs::path Root = Output.value_or(GameFolder / "Extracted");
     std::vector<std::pair<fs::path, fs::path>> Archives;
+
     if (bFolder)
     {
         // The slides archive's name, as VzRun opens it; its slides go under Slides.

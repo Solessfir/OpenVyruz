@@ -84,6 +84,7 @@ bool KeepPreviousContact(FCollisionPoint Previous, FCollisionPoint Next, FCollis
     const float PY = std::abs(Previous.Y - Center.Y);
     const float NX = std::abs(Next.X - Center.X);
     const float NY = std::abs(Next.Y - Center.Y);
+
     if (NX <= PX && PY >= NY)
     {
         return false;
@@ -246,6 +247,7 @@ std::expected<FTerrainCollision, std::string> BuildTerrainCollision(const FLevel
                 const bool bLower = bFull || Tile == ETerrain::HalfGround || Tile == ETerrain::HorizontalWall || Tile == ETerrain::HalfRoof;
                 const bool bClear = Tile == ETerrain::Obstacle || Tile == ETerrain::HalfRoof;
                 const bool bWater = Tile == ETerrain::Water;
+
                 if (bFull)
                 {
                     Modify(X, Y + 1, bWater ? WaterMarker : MarkerUpperLeft, bClear);
@@ -280,6 +282,7 @@ std::expected<FTerrainCollision, std::string> BuildTerrainCollision(const FLevel
             uint32_t Marker = Markers[X * Height + Y] & MarkerEdgeMask;
             float CX = static_cast<float>(X + Y) * CellDiagonal;
             float CY = (static_cast<float>(Y) - static_cast<float>(X)) * CellDiagonal;
+
             if (Marker == 0 && Y > 0)
             {
                 if (Type(X, static_cast<int64_t>(Y) - 1, 3) == ETerrain::Obstacle)
@@ -373,6 +376,7 @@ std::expected<FTerrainCollision, std::string> BuildTerrainCollision(const FLevel
         auto& P = It->Shape.Points;
         const FCollisionPoint A = P[0];
         const FCollisionPoint B = P[1];
+
         if (It->Marker == MarkerUpperRight)
         {
             P = { FCollisionPoint{ .X = A.X, .Y = A.Y - CellDiagonal * 2.f }, FCollisionPoint{ .X = B.X, .Y = A.Y - CellDiagonal * 2.f }, B, A };
@@ -444,6 +448,7 @@ bool FTerrainCollision::IsOpenGround(const int X, const int Y, const int Margin)
     const int Right = std::min(X + Margin, int(MarkerWidth) - 1);
     const int Top = std::max(Y - Margin, 0);
     const int Bottom = std::min(Y + Margin, int(MarkerHeight) - 1);
+
     if (Right < Left || Bottom < Top)
     {
         return false;
@@ -516,6 +521,7 @@ std::optional<FTerrainHit> QueryTerrainCollision(const FTerrainCollision& Terrai
         const float Limit = bForward ? (Axis == 0 ? NewBox.Max.X : NewBox.Max.Y) + Candidate.Radius : NewMin - Candidate.Radius;
         const float DeltaX = Candidate.Center.X - Previous.Center.X;
         const float DeltaY = Candidate.Center.Y - Previous.Center.Y;
+
         if ((Axis == 0 && DeltaX == 0.f) || (Axis == 1 && DeltaY == 0.f))
         {
             continue;
@@ -600,6 +606,7 @@ std::expected<void, std::string> VerifyTerrainCollision()
     const FCollisionCircle Crossed{ .Center = { .X = 150.f, .Y = 100.f }, .Radius = 20.f };
     const auto Contact = IntersectTerrainShape(Old, Touching, Line);
     const auto SweptContact = IntersectTerrainShape(Old, Crossed, Line);
+
     if (!Contact || Contact->X != 100.f || Contact->Y != 100.f || !SweptContact || SweptContact->X != 100.f || SweptContact->Y != 100.f)
     {
         return std::unexpected("Terrain circle contact self-check failed");
@@ -687,6 +694,7 @@ std::optional<FCollisionPoint> IntersectCircles(const FCollisionCircle Moving, c
     const double DeltaX = double(Resting.Center.X) - Moving.Center.X;
     const double DeltaY = double(Resting.Center.Y) - Moving.Center.Y;
     const double MaxReach = double(Moving.Radius) + Resting.Radius + ContactSlack + 1.;
+
     if (std::abs(DeltaX) > MaxReach || std::abs(DeltaY) > MaxReach)
     {
         return std::nullopt;

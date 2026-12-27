@@ -108,6 +108,7 @@ std::optional<FImage> DecodePng(const std::span<const uint8_t> Bytes)
     int Height = 0;
     int Channels = 0;
     stbi_uc* const Pixels = stbi_load_from_memory(Bytes.data(), int(Bytes.size()), &Width, &Height, &Channels, RgbaChannels);
+
     if (!Pixels)
     {
         return std::nullopt;
@@ -128,6 +129,7 @@ std::optional<Gaf::FFrame> FrameFromImage(const FImage& Image, const uint32_t X,
     constexpr int RedShift = 10;
     constexpr int GreenShift = 5;
     constexpr uint16_t LowestBlue = 1;
+
     if (X > Image.Width || Width > Image.Width - X || Y > Image.Height || Height > Image.Height - Y)
     {
         return std::nullopt;
@@ -375,6 +377,7 @@ FResult<std::vector<Gaf::FFrame>> BitmapsFromSheets(const std::span<const uint8_
     const std::vector<Gaf::FAnimation> NewAnimations = AnimationsFromJson(Document);
     const std::vector<FJsonValue>& AnimationJson = Document["Animations"].Elements;
     const FResult<FImage>* const Image = Sheet(Document["Image"].AsString());
+
     if (Image && !*Image)
     {
         return std::unexpected(Image->error());
@@ -416,6 +419,7 @@ FResult<std::vector<Gaf::FFrame>> BitmapsFromSheets(const std::span<const uint8_
             const uint32_t CellY = CellIndex / Columns * CellHeight;
             const Gaf::FFrame& Old = (*Bitmaps)[Frame.BitmapIndex - 1];
             const std::optional<Gaf::FFrame> Cell = FrameFromImage(**Image, CellX, CellY, CellWidth, CellHeight, Old.ColorKey);
+
             if (!Cell)
             {
                 return std::unexpected(std::format("{} lies outside its sheet", Where));
@@ -579,6 +583,7 @@ FResult<FBytes> RebuildGaf(const std::span<const uint8_t> Original, const std::v
     std::optional<std::vector<Gaf::FContainerEntry>> Entries = Gaf::ReadContainer(Original);
     const FMadeFile* const Json = FindMade(Files, ".json");
     const std::optional<FJsonValue> Document = Json ? ParseJsonFile(Json->Bytes) : std::nullopt;
+
     if (!Entries || !Document)
     {
         return std::unexpected(!Entries ? "the original GAF does not parse" : "its JSON is missing or not valid JSON");
@@ -634,6 +639,7 @@ FResult<FBytes> RebuildGaf(const std::span<const uint8_t> Original, const std::v
         const std::optional<Sound::FSample> Sample = Sound::DecodeWav(File.Bytes);
         const auto Smp = Entry("SMP_");
         constexpr size_t SampleSlot = 1;
+
         if (Listed == Sounds.end() || !Sample || Smp == Entries->end() || !Sound::WriteGafSample(Smp->Slots[SampleSlot], size_t(Listed - Sounds.begin()), *Sample))
         {
             return std::unexpected(std::format("{} cannot be written back; it must stay 8-bit or 16-bit PCM", File.Path.filename().string()));
@@ -676,6 +682,7 @@ FResult<FBytes> Rebuild3dg(const std::span<const uint8_t> Original, const FJsonV
     std::optional<std::vector<Gaf::FContainerEntry>> Entries = Gaf::ReadContainer(Original);
     const auto Blocks = Entries ? std::ranges::find(*Entries, Gaf::Tag("BLK_"), &Gaf::FContainerEntry::Tag) : std::vector<Gaf::FContainerEntry>::iterator{};
     const auto Grid = Entries ? std::ranges::find(*Entries, Gaf::Tag("MAP_"), &Gaf::FContainerEntry::Tag) : std::vector<Gaf::FContainerEntry>::iterator{};
+
     if (!Entries || Blocks == Entries->end() || Grid == Entries->end())
     {
         return std::unexpected("the original .3dg does not parse");
@@ -685,6 +692,7 @@ FResult<FBytes> Rebuild3dg(const std::span<const uint8_t> Original, const FJsonV
     const FJsonValue& Set = Map["tilesets"][0];
     const uint32_t TileCount = Unsigned(Set["tilecount"]);
     const uint32_t Columns = Unsigned(Set["columns"]);
+
     if (!OldBlocks || OldBlocks->empty() || TileCount == 0 || Columns == 0 || Unsigned(Set["firstgid"]) != 1)
     {
         return std::unexpected("the map needs its one tileset, starting at gid 1");
@@ -698,6 +706,7 @@ FResult<FBytes> Rebuild3dg(const std::span<const uint8_t> Original, const FJsonV
         std::optional<Gaf::FFrame> Frame = FrameFromImage(Tileset, Tile % Columns * BlockWidth, Tile / Columns * BlockHeight, BlockWidth, BlockHeight, ColorKey);
         const size_t Kept = Tile < OldBlocks->size() ? Tile : 0;
         FBlockMetadata Block = ReadStruct<FBlockMetadata>(Blocks->Slots[BlockMetadataSlot], Kept * sizeof(FBlockMetadata)).value_or(FBlockMetadata{});
+
         if (!Frame)
         {
             return std::unexpected(std::format("tile {} lies outside the tileset image", Tile));
@@ -806,6 +815,7 @@ FResult<FLevelFiles> RebuildLevel(FResourceArchive& Source, const std::string& L
     const std::optional<FJsonValue> Terrain = TerrainFile ? ParseJsonFile(TerrainFile->Bytes) : std::nullopt;
     const std::optional<FImage> Tileset = TilesetFile ? DecodePng(TilesetFile->Bytes) : std::nullopt;
     const std::optional<FBytes> Original3dg = Source.Read(LevelPath + ".3dg");
+
     if (!Map || !Terrain || !Tileset || !Original3dg)
     {
         return std::unexpected(!Map ? "its .tmj is missing or not valid JSON" : !Terrain ? "its Terrain.json is missing or not valid JSON" : !Tileset ? "its Tileset.png is not readable" : "the original .3dg is missing");
@@ -827,6 +837,7 @@ FResult<FLevelFiles> RebuildLevel(FResourceArchive& Source, const std::string& L
     const uint32_t ExtentY = uint32_t(std::strtoul(Property("WorldExtentY").c_str(), nullptr, 10));
     const uint32_t Width = Unsigned((*Map)["width"]);
     const uint32_t Height = Unsigned((*Map)["height"]);
+
     if (ExtentX > UINT16_MAX || ExtentY > UINT16_MAX || Width != GridWidthFromExtent(ExtentX) || Height != GridHeightFromExtent(ExtentY))
     {
         return std::unexpected(std::format("a {}x{} map needs WorldExtentX {} to {} and WorldExtentY {} to {}", Width, Height, (Width - 1) * BlockWidth,
@@ -1043,6 +1054,7 @@ FPackResult PackArchive(const fs::path& Extracted, const FJsonValue& Archive, co
     FPackResult Result;
     FResourceArchive Source;
     const fs::path SourcePath = PathFromUtf8(Archive["Source"].AsString());
+
     if (!Source.Open(SourcePath))
     {
         std::printf("FAIL cannot open the source archive %s\n", SourcePath.string().c_str());
@@ -1090,6 +1102,7 @@ FPackResult PackArchive(const fs::path& Extracted, const FJsonValue& Archive, co
         constexpr std::array<std::string_view, 5> LevelKinds = { "3dx", "3di", "3do", "3dp", "3dg" };
         const bool bLevel = std::ranges::find(LevelKinds, Kind) != LevelKinds.end();
         const bool bConvertible = Made.size() == 1 && (Kind == "wav" || Kind == "txt" || Kind == "tga" || Kind == "3dc" || Kind == "3dr");
+
         if (Made.empty() || (!bEdited && !(bRebuildAll && (bConvertible || bLevel || Kind == "gaf"))))
         {
             Files.emplace_back(Name, std::move(*Original));
@@ -1256,6 +1269,7 @@ std::string CompareGaf(const std::span<const uint8_t> A, const std::span<const u
     const std::optional<std::vector<Sound::FSample>> SamplesA = Sound::DecodeGafSamples(A);
     const std::optional<std::vector<Sound::FSample>> SamplesB = Sound::DecodeGafSamples(B);
     const auto SameSample = [](const Sound::FSample& X, const Sound::FSample& Y) { return X.Rate == Y.Rate && X.ChannelCount == Y.ChannelCount && X.Data == Y.Data; };
+
     if (SamplesA.has_value() != SamplesB.has_value() || (SamplesA && !std::ranges::equal(*SamplesA, *SamplesB, SameSample)))
     {
         return "samples";
@@ -1334,6 +1348,7 @@ int VerifyExtractRoundTrip(const std::filesystem::path& GameFolder)
     const fs::path Extracted = Work / "Extracted";
     const fs::path Packed = Work / "Packed";
     const fs::path Rebuilt = Work / "Rebuilt";
+
     if (RunExtract(GameFolder, Extracted) != 0 || RunCompress(Extracted, Packed) != 0)
     {
         std::printf("Round trip: FAIL, extraction or packing failed\n");
@@ -1388,6 +1403,7 @@ int VerifyExtractRoundTrip(const std::filesystem::path& GameFolder)
             const std::optional<FBytes> Before = Original.Read(Name);
             const std::optional<FBytes> After = Repacked.Read(Name);
             std::string Difference;
+
             if (!Before || !After)
             {
                 Difference = "unreadable";
@@ -1486,6 +1502,7 @@ int VerifyExtractRoundTrip(const std::filesystem::path& GameFolder)
     const std::optional<FBytes> PackedImage = Edited.Read("common\\data\\extra\\story.tga");
     const std::optional<FTgaImage> Decoded = PackedImage ? DecodeTga(*PackedImage) : std::nullopt;
     const std::optional<FBytes> OriginalText = Data.Read("start.txt");
+
     if (!PackedText || !OriginalText || AsText(*PackedText) != std::string(AsText(*OriginalText)) + std::string(Added) || !Decoded || Decoded->Pixels != Image->Pixels)
     {
         std::printf("Round trip: FAIL, the edited text or image did not come back\n");
@@ -1502,6 +1519,7 @@ int VerifyExtractRoundTrip(const std::filesystem::path& GameFolder)
     const Gaf::FFrame* const Painted = First && First->BitmapIndex >= 1 && First->BitmapIndex <= SpriteFrames->size() ? &(*SpriteFrames)[First->BitmapIndex - 1] : nullptr;
     const FPlace PaintedPlace = Painted ? FramePlace(*First, *Painted) : FPlace{};
     const size_t Corner = Painted ? size_t(First->bMirrorY ? Painted->Height - 1 : 0) * Painted->Width + (First->bMirrorX ? Painted->Width - 1 : 0) : 0;
+
     if (!Painted || PaintedPlace.X != -Int((*Sprite)["PivotX"]) || PaintedPlace.Y != -Int((*Sprite)["PivotY"]) || Painted->Pixels[Corner] != Red555)
     {
         std::printf("Round trip: FAIL, the painted sprite pixel did not come back where it was drawn\n");

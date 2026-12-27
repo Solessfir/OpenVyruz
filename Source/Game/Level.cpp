@@ -156,6 +156,7 @@ std::expected<FBlock, std::string> ParseBlocks(const std::string_view Text)
     FBlock Root;
     std::vector<FBlock*> Stack{ &Root };
     const std::vector<std::string_view> Lines = SplitLines(Text);
+
     if (Lines.empty() || Lines.front() != "1.3")
     {
         return std::unexpected("unknown block file format");
@@ -503,6 +504,7 @@ std::expected<void, std::string> Load3dx(FResourceArchive& Archive, const std::s
         const std::string_view Entry = Lines[Line++];
         const size_t Space = Entry.find_first_of(" \t");
         const std::optional<int> Flag = ParseInt(Entry.substr(0, Space));
+
         if (!Flag || Space == std::string_view::npos)
         {
             return std::unexpected(std::format("{}: malformed object name '{}'", Path, Entry));
@@ -616,6 +618,7 @@ std::expected<void, std::string> Decode3dg(const std::span<const uint8_t> File, 
     const std::vector<uint8_t>& HeaderSlot = (*MapSlots)[MapHeaderSlot];
     const std::vector<uint8_t>& Cells = (*MapSlots)[MapCellSlot];
     const std::optional<FMapHeader> Header = ReadStruct<FMapHeader>(HeaderSlot);
+
     if (!Header || HeaderSlot.size() != sizeof(FMapHeader))
     {
         return std::unexpected(std::format("{}: MAP_ header is {} bytes", Path, HeaderSlot.size()));
@@ -700,6 +703,7 @@ std::optional<int> ParseDirection(const std::string_view Text)
     const std::string_view Compass = std::string_view(Lower).substr(0, Separator);
     const auto Found = std::ranges::find(Directions, Compass);
     const std::optional<int> Offset = Separator == std::string::npos ? std::optional<int>(0) : ParseInt(std::string_view(Lower).substr(Separator + 1));
+
     if (Found == std::end(Directions) || !Offset || *Offset < 0 || *Offset >= CompassStep)
     {
         return std::nullopt;
@@ -785,6 +789,7 @@ std::expected<FLevelObject, std::string> BuildObject(const std::vector<std::stri
     const std::optional<int> InGround = IntegerProperty("In-ground");
     const std::optional<int> ZShadow = IntegerProperty("Z-shadow");
     const std::optional<int> Direction = ParseDirection(Properties.Find("Dir"));
+
     if (!Altitude || !GafIndex || !ShadowIndex || !BoundingBoxSize || *BoundingBoxSize < 0 || !InGround || !ZShadow || !Direction)
     {
         return std::unexpected(std::format("invalid rendering properties for '{}'", ClassName));

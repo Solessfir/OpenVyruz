@@ -259,6 +259,7 @@ void AnimateActors(std::vector<std::optional<FActorAnimation>>& Actors, const st
         std::optional<FActorAnimation>& Actor = Actors[Body.ObjectIndex];
         const FLevelObject& Object = Level.Objects[Body.ObjectIndex];
         const std::vector<Gaf::FAnimation>* const Animations = FindAnimations(Sprites, Object.GafPath);
+
         if (!Actor || !Body.Actor || !Animations || Object.bRemoved || Body.State.Pose < 1 || !View.Contains(Body.State.Position))
         {
             continue;
@@ -297,6 +298,7 @@ void AnimateActors(std::vector<std::optional<FActorAnimation>>& Actors, const st
             const bool bTurned = Pose != Actor->PreviousPose;
             FAnimationPlayback& Walk = Actor->Walks[size_t(Pose - 1)];
             const Gaf::FAnimation& Animation = (*Animations)[Base + size_t(Pose - 1)];
+
             if (bTurned)
             {
                 const bool bHadWalk = Actor->PreviousPose >= 1 && size_t(Actor->PreviousPose) <= Actor->Walks.size();
@@ -461,6 +463,7 @@ Gaf::FFrame RenderLevelMap(const FLevel& Level, const FMapBox& Box)
     const uint64_t MapTop = uint64_t(Box.WorldTop);
     const uint64_t MapWidth = uint64_t(Box.WorldWidth);
     const uint64_t MapHeight = uint64_t(Box.WorldHeight);
+
     if (MapWidth == 0 || MapHeight == 0 || Width == 0 || Height == 0)
     {
         return Map;
@@ -484,6 +487,7 @@ Gaf::FFrame RenderLevelMap(const FLevel& Level, const FMapBox& Box)
                 const Gaf::FFrame& Bitmap = Level.Blocks[Block - 1];
                 const int64_t PixelX = int64_t(WorldX % BlockWidth) - Bitmap.TrimX;
                 const int64_t PixelY = int64_t(WorldY % BlockHeight) - Bitmap.TrimY;
+
                 if (PixelX < 0 || PixelY < 0 || PixelX >= int64_t(Bitmap.Width) || PixelY >= int64_t(Bitmap.Height))
                 {
                     continue;

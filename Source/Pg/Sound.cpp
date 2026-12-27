@@ -659,6 +659,7 @@ void Sound::FMixer::Mix(FMixer& Mixer, float* const Output, const uint32_t Frame
     const float Glide = 1.f - std::exp(-1.f / (GlideSeconds * Rate));
     const float Fade = std::exp(-1.f / (FadeSeconds * Rate));
     float* Send = nullptr;
+
     if (Mixer.Reverb)
     {
         Mixer.ReverbSend.assign(size_t(FrameCount) * StereoChannels, 0.f);
@@ -761,6 +762,7 @@ void Sound::FMixer::Mix(FMixer& Mixer, float* const Output, const uint32_t Frame
         const float LeftGain = Gain * (Pan > 0 && !Mixer.Format.bMono ? HundredthsGain(-Pan) : 1.f);
         const float RightGain = Gain * (Pan < 0 && !Mixer.Format.bMono ? HundredthsGain(Pan) : 1.f);
         float* const SendTo = (Mixer.ReverbMask & (1u << Index)) != 0 ? Send : nullptr;
+
         if (!MixVoice(*Channel.Sample, Channel.Position, Channel.bLoop, LeftGain, RightGain, Channel.Muffle, Channel.State, SendTo, false))
         {
             Channel.Sample.reset();

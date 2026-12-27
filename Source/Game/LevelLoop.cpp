@@ -313,6 +313,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
     std::vector<std::optional<FActorAnimation>> ActorAnimations = CreateActorAnimations(Bodies, *Level, *Objects);
     std::vector<FPlacedAnimation> PlacedAnimations = CreatePlacedAnimations(*Objects, *Level, ActorAnimations);
     std::expected<std::vector<FDoor>, std::string> Doors = CreateDoors(*Level, Archive, Bodies);
+
     if (!Doors)
     {
         std::fprintf(stderr, "Gates and lifts stay still: %s\n", Doors.error().c_str());
@@ -860,6 +861,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
     // The arrival starts black; the departure counts its own steps and ends the level once the screen is black.
     int MenuFadeStep = Carried ? 0 : MenuFadeSteps;
     uint32_t MenuFadeTime = ClockMilliseconds();
+
     // The game menu's fade out leaves the ramp black with Gamma FX, and Retry Level starts the new level without a fade, so a level that does not fade in starts at the user's gamma.
     if (MenuFadeStep == MenuFadeSteps)
     {
@@ -934,6 +936,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
     // Only the first level of each tower and the last level have one; a demo shows none.
     // The original shows it at every start of the level; the port only for a new game or a lift's arrival, not for a retry, a restart, a loaded game or a direct start.
     std::string PageText;
+
     if (!Demo && bShowPage)
     {
         if (const std::optional<std::vector<uint8_t>> File = Archive.Read(std::format("{}-{}.txt", LevelPath, TextSuffix())))
@@ -1054,6 +1057,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
         const int Top = int(SpriteCoordinate(Viewer.Position.Y)) - OriginY - DarkHeight / 2 - DarkShiftY + DarkInset;
         const int Right = Left + DarkWidth - 2 * DarkInset;
         const int Bottom = Top + DarkHeight - 2 * DarkInset;
+
         if (!WhiteSheet)
         {
             constexpr uint16_t White = 0x7fff;
@@ -1150,6 +1154,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
         auto Gaf = LoadHudGaf(Archive, InfoPath);
         const std::optional<std::vector<Font::FFont>> Fonts = LoadGafFonts(Archive, InfoPath);
         const auto Bonus = LoadHudGaf(Archive, BonusPath);
+
         if (!Gaf || Gaf->second.empty() || Gaf->second.front().Frames.empty() || !Fonts || Fonts->empty() || !Bonus || Bonus->second.size() <= DownArrow)
         {
             return;
@@ -1188,6 +1193,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
         const Gaf::FAnimationFrame& Tile = InfoArt->Tile;
         const int32_t TileWidth = int32_t(InfoArt->Bitmaps[Tile.BitmapIndex - 1].Width);
         const int32_t TileHeight = int32_t(InfoArt->Bitmaps[Tile.BitmapIndex - 1].Height);
+
         if (TileWidth == 0 || TileHeight == 0)
         {
             return;
@@ -1205,6 +1211,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
         constexpr int32_t IconDropY = 8;
         constexpr int32_t TextX = 0x32;
         const bool bBackdrop = Backdrop && Backdrop->size() == size_t(ViewWidth) * size_t(ViewHeight);
+
         if (bBackdrop)
         {
             if (!BackdropSheet)
@@ -1520,6 +1527,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
         constexpr float JumpDistance = 160.f;
         const uint32_t Now = ClockMilliseconds();
         const auto [Found, bNew] = Glides.try_emplace(Index, FGlide{ .From = Position, .To = Position, .At = Now });
+
         if (bNew)
         {
             return;
@@ -1988,6 +1996,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
         bool bBackwardKey = ActionDown(EAction::Backward);
         // Moving the mouse hands the steering to the sight and a turn key hands it back; a demo steers by its records.
         const std::pair<int32_t, int32_t> Mouse = ScreenCursor(Window, GameViewWidth);
+
         // With the absolute direction the keys alone steer, so the mouse neither turns the ship nor shows the sight.
         if (LastMouse && Mouse != *LastMouse && !Demo)
         {
@@ -2347,6 +2356,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                     constexpr uint32_t CyclePanelsBit = 0x4000;
                     constexpr uint32_t MenuBit = 0x8000;
                     constexpr uint32_t FirstWeaponBit = 0x10000;
+
                     if ((DemoInput & CyclePanelsBit) != 0 && Panel)
                     {
                         Panel->CyclePanels(false);
@@ -2411,6 +2421,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                         FPlayerState& State = *Each.State;
                         FPlayerInventory& Owned = Each.Inventory;
                         const bool bLocal = &Each == &Local;
+
                         if (Each.DeathTimer)
                         {
                             *Each.DeathTimer -= int32_t(StepMilliseconds);
@@ -2767,6 +2778,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                             FLevelPlayer& Each = Players[Index];
                             FPlayerInventory& Owned = Each.Inventory;
                             const bool bLocal = &Each == &Local;
+
                             if (!Each.State)
                             {
                                 continue;
@@ -3282,6 +3294,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                 constexpr double LowSpeedTurnScale = 1.5f;
                 constexpr uint32_t SpeedVoiceDuration = 1000;
                 constexpr uint32_t SpeedVoiceHold = 2000;
+
                 if (PlayerClass->SpeedMax >= ClassSpeedMax)
                 {
                     PlayerClass->SpeedMax = ClassSpeedMax * LowSpeedScale;
@@ -3400,6 +3413,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
             const double TargetY = std::clamp(double(Player->Position.Y) + RoundingHalf - double(ViewHeight / 2), 0., double(std::max(0, int(Level->WorldExtentY) - ViewHeight)));
             // The death drift turns square corners at full speed; the original's view snaps after it, the port's eases after it so the turns do not jar.
             const uint32_t Now = ClockMilliseconds();
+
             if (DeathTimer && DeathCameraAt)
             {
                 constexpr double DeathCameraLagMilliseconds = 400.;
@@ -3543,6 +3557,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                     constexpr size_t NamedSlots = 9;
                     constexpr uint32_t SlotVoiceDelay = 750;
                     constexpr uint32_t SlotVoiceDuration = 500;
+
                     if (Inventory.Arms.Slot >= 1 && Inventory.Arms.Slot <= NamedSlots)
                     {
                         QueueVoice(EVoice(size_t(EVoice::Gun) + Inventory.Arms.Slot - 1), SlotVoiceDelay, SlotVoiceDuration, 0);
@@ -3627,6 +3642,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
         // The port's blast shake, the closer the harder: a new shock wave shakes the view, as a destroyed vehicle, a mine or a grenade sends one (the shck animation),
         // and a new big blast alone, as debris or a rocket's hit makes, only nudges it.
         constexpr float ShockShake = 2.f;
+
         if (Combat && Player)
         {
             constexpr float ShockRange = 640.f;
@@ -3668,6 +3684,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
         const uint32_t EndY = std::min(Level->GridHeight, (ClampedOriginY + uint32_t(ScreenHeight) - 1) / BlockHeight + 1);
         // Runtime FX join the placed objects in the original depth order.
         std::vector<FObjectSprite> Sprites = Objects->Sprites;
+
         if (Combat)
         {
             for (const FEffect& Effect : Combat->Effects)
@@ -3699,6 +3716,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                 const FEffect& Effect = Orbiter.Effect;
                 const FEffectClass& Class = Combat->EffectClasses[Effect.ClassIndex];
                 const auto Sheet = Objects->SheetIndices.find(Class.GafPath);
+
                 if (Orbiter.bHidden || Effect.Frame == 0 || Sheet == Objects->SheetIndices.end())
                 {
                     continue;
@@ -3730,6 +3748,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                 const FLevelObject& Class = Template->second;
                 const auto Sheet = Objects->SheetIndices.find(Class.GafPath);
                 const size_t Animation = size_t(Class.GafIndex - 1);
+
                 if (Sheet == Objects->SheetIndices.end() || Animation >= Objects->Animations[Sheet->second].size())
                 {
                     continue;
@@ -3772,6 +3791,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                     const std::string& Path = bShadow ? Class.ShadowGafPath : Class.GafPath;
                     const int BaseIndex = bShadow ? Class.ShadowIndex : Class.GafIndex;
                     const auto Sheet = Objects->SheetIndices.find(Path);
+
                     if (Path.empty() || BaseIndex == 0 || Sheet == Objects->SheetIndices.end())
                     {
                         continue;
@@ -3781,6 +3801,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                     const size_t Animation = size_t(BaseIndex - 1 + (PoseCount > 1 ? Shot.State.Direction / (ObjectDirectionCount / PoseCount) : 0));
                     const std::vector<Gaf::FAnimation>& Animations = Objects->Animations[Sheet->second];
                     const uint32_t FrameNumber = Animation < Animations.size() ? AnimationFrameAt(Animations[Animation], Shot.Age) : 0;
+
                     if (FrameNumber == 0 || Animations[Animation].Frames[FrameNumber - 1].BitmapIndex == 0)
                     {
                         continue;
@@ -3921,6 +3942,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                 const float ThrustMax = Each.Class->ThrustMax;
                 const bool bGlow = Settings.Details.bReactorFx && Ship->ReactorMilliseconds != 0 && Ship->Speed > 0.f && ThrustMax > 0.f;
                 const uint32_t Grey = bGlow ? uint32_t(int64_t(double(Ship->Speed) * FullGrey / double(ThrustMax))) & ChannelMask : 0;
+
                 if (bGlow)
                 {
                     After.push_back(Layer(ReactorGlowAnimation, ESpriteBlend::Additive, Grey * GreyChannels));
@@ -3983,6 +4005,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                 constexpr int64_t FullTurnDegrees = 360;
                 constexpr float WarpStretch = 2.f;
                 const int64_t Degrees = int64_t(double(Combat->Clock) * DegreesPerTurn * TurnsPerMillisecond) % FullTurnDegrees;
+
                 if (FrameNumber != 0)
                 {
                     const Gaf::FAnimationFrame& Frame = Played.Frames[FrameNumber - 1];
@@ -4009,6 +4032,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
         constexpr uint32_t PlayerOutline = 0x5ad2ff;
         constexpr uint32_t EnemyOutline = 0xff5a46;
         std::vector<uint32_t> OutlineTints(Level->Objects.size(), 0);
+
         if (Renderer.CanOutline())
         {
             if (Player && PlayerIndex < OutlineTints.size() && PlayerFade >= FullFade)
@@ -4062,6 +4086,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
             const float X = Sprite.X + SubX - float(OriginX);
             const float Y = Sprite.Y + SubY - float(OriginY);
             const int ObjectFade = Sprite.ObjectIndex < ObjectFades.size() && Sprite.ObjectIndex != PlayerIndex ? ObjectFades[Sprite.ObjectIndex] : FullFade;
+
             if (ObjectFade == 0)
             {
                 return;
@@ -4079,6 +4104,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
             constexpr uint32_t DiffuseEventFlag = 4;
             constexpr uint32_t ColorMask = 0xffffff;
             const uint32_t Diffuse = (Frame.EventFlags & DiffuseEventFlag) != 0 ? ModulateColor(uint32_t(Frame.EventValue) & ColorMask, Sprite.Diffuse) : Sprite.Diffuse;
+
             if (OutlineTint != 0)
             {
                 Renderer.DrawSprite(Objects->Sheets[Sprite.SheetIndex], Frame.BitmapIndex - 1, X + OffsetX, Y + OffsetY, Frame.bMirrorX, Frame.bMirrorY, ESpriteBlend::Alpha,
@@ -4222,6 +4248,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                 const FCollisionPoint Center = Glide != Glides.end() ? GlideAt(Glide->second, ClockMilliseconds()) : Each.State->Position;
                 const FPlayerInventory& Owned = Each.Inventory;
                 constexpr size_t ShieldFrames = RingSteps + 1;
+
                 if (Each.DownTimer)
                 {
                     const float ReviveShare = float(Each.ReviveTime) / ReviveDuration;
@@ -4323,6 +4350,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
         constexpr float DownDesaturate = 0.72f;
         constexpr float DownBrightness = 0.85f;
         const bool bLocalDown = Local.DownTimer.has_value();
+
         if (HitFlash > 0.f || bLocalDown)
         {
             constexpr float HitFlashMilliseconds = 250.f;
@@ -4340,6 +4368,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
             constexpr float EdgeHigh = 0.45f;
             constexpr uint32_t EdgeColor = 0xff2010;
             constexpr float TwoPi = 6.2831853f;
+
             if (Inventory.Shield / Inventory.ShieldMax <= LowShieldRatio)
             {
                 const float Pulse = 0.5f - 0.5f * std::cos(float(ClockMilliseconds() % PulseMilliseconds) / float(PulseMilliseconds) * TwoPi);
@@ -4388,6 +4417,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                 constexpr int BarsMode = 2;
                 constexpr float ShieldLowRatio = 0.01f;
                 constexpr uint32_t ShieldLowHold = 15000;
+
                 if (Panel->GetMode() >= BarsMode && Values.ShieldMax != 0.f && Values.Shield / Values.ShieldMax <= ShieldLowRatio && 0.f < Inventory.Energy)
                 {
                     QueueVoice(EVoice::ShieldLow, 0, VoiceDuration, ShieldLowHold);
@@ -4558,6 +4588,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
             constexpr uint32_t GammaFadeStepMilliseconds = 50;
             constexpr uint32_t LineFadeStepMilliseconds = 25;
             const uint32_t FadeStepMilliseconds = Settings.Details.bGammaFx ? GammaFadeStepMilliseconds : LineFadeStepMilliseconds;
+
             if (!LiftFadeStep && ClockMilliseconds() - MenuFadeTime >= FadeStepMilliseconds)
             {
                 MenuFadeTime = ClockMilliseconds();
@@ -4708,6 +4739,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
             constexpr int FadeQuarters = 4;
             constexpr uint32_t GammaFadeStepMilliseconds = 50;
             constexpr uint32_t LineFadeStepMilliseconds = 25;
+
             if (!LiftFadeStep)
             {
                 LiftFadeStep = 0;

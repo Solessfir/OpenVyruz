@@ -206,6 +206,7 @@ private:
                     constexpr size_t HexDigits = 4;
                     constexpr int Hex = 16;
                     uint32_t Code = 0;
+
                     if (Position + HexDigits > Text.size() ||
                         std::from_chars(Text.data() + Position, Text.data() + Position + HexDigits, Code, Hex).ptr != Text.data() + Position + HexDigits)
                     {

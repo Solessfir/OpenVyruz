@@ -365,6 +365,7 @@ void FCoopLink::Receive(const uint32_t Peer, const std::span<const uint8_t> Byte
         const uint32_t Serial = Reader.Get<uint32_t>();
         std::string Path = Reader.GetString();
         std::optional<FCoopSession> Session;
+
         if (Reader.Get<uint8_t>() != 0)
         {
             Session.emplace();
@@ -390,6 +391,7 @@ void FCoopLink::Receive(const uint32_t Peer, const std::span<const uint8_t> Byte
         const uint32_t Serial = Reader.Get<uint32_t>();
         FCoopShip Ship = ReadShip(Reader);
         const std::optional<uint8_t> Slot = SlotOf(Peer);
+
         // A client moves only its own ship, and only in the level it plays now.
         if (bHost && Reader.IsGood() && Reader.AtEnd() && Slot && Serial == LevelSerial)
         {

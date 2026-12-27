@@ -258,6 +258,7 @@ std::vector<FHudSprite> DrawScores(const FMenuArt& Art, const FScoreTable& Table
             const FScoreColumn& Source = Columns[Column];
             const std::string Name(Record.Name.data(), size_t(std::ranges::find(Record.Name, '\0') - Record.Name.begin()));
             const std::string Text = (Source.Flags & 4) != 0 ? Name : FormatValue(Source.Format, (Source.Flags & ScoreRank) != 0 ? uint32_t(Row) : Record.Fields[Column]);
+
             if (!Source.Format.empty() || (Source.Flags & 4) != 0)
             {
                 Cell(Column, Y, Text, Color);

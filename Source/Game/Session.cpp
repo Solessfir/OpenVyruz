@@ -100,6 +100,7 @@ void WriteAttribute(std::string& Out, const FLevelPropertyBlock& Block, const FL
     const std::string Name = ToLowerCopy(Block.Name);
     const auto Value = [&](const std::string_view Field) { return Integer(Block.Find(Field)); };
     const auto DoorFlag = [&](const std::string_view Field, const uint32_t Bit) { return Door ? int((Door->Flags & Bit) != 0) : Value(Field); };
+
     if (Kind == "type" && Name == "generator")
     {
         Out += std::format("\tTYPE Generator [\n\t\tProduct\t= {}\n\t\tMax-births\t= {}\n\t\tBirth-delay\t= {}\n\t\tBirth-duration\t= {}\n\t\tStressable\t= {}\n\t\tActive\t= {}\n"
@@ -295,6 +296,7 @@ std::vector<std::pair<int, std::filesystem::path>> NumberedSessions(const std::f
         const std::string Name = Entry.path().filename().string();
         int Number = 0;
         const auto [End, ParseError] = Name.size() > 1 ? std::from_chars(Name.data() + 1, Name.data() + Name.size(), Number) : std::from_chars_result{};
+
         if (Entry.is_directory(Error) && Name.size() > 1 && (Name.front() == 's' || Name.front() == 'S') &&
             ParseError == std::errc() && End == Name.data() + Name.size() && Number >= 0)
         {
@@ -621,6 +623,7 @@ std::optional<FSession> ParseLastText(const std::string_view Text)
     const std::string_view File = Lines[FileLine];
     const size_t Dot = File.rfind('.');
     const std::string_view LevelStem = Dot != std::string_view::npos ? File.substr(0, Dot) : std::string_view{};
+
     if (!Number(ClockLine, Clock) || !Number(EnergyLine, Session.Energy) || !Number(ShieldLine, Session.Shield) || !Number(SlotLine, Slot) ||
         !Number(DifficultyLine, Difficulty) || !Number(HitsLine, Session.ShotsHit) || !Number(MissesLine, Session.ShotsMissed) || !Number(KillsLine, Session.Kills) ||
         !Number(EarnedLine, Session.Earned) || !Number(MoneyLine, Session.Money) || !std::isfinite(Session.Energy) || !std::isfinite(Session.Shield) ||
@@ -681,6 +684,7 @@ std::optional<std::vector<uint16_t>> ReadSessionThumbnail(const FSession& Sessio
     const std::optional<std::string> File = ReadSmallFile(SessionFile(Session, "tga"));
     constexpr size_t PixelCount = size_t(ThumbnailWidth) * ThumbnailHeight;
     const auto Word = [&](const size_t Offset) { return uint32_t(uint8_t((*File)[Offset])) | uint32_t(uint8_t((*File)[Offset + 1])) << 8; };
+
     if (!File || File->size() < HeaderBytes + PixelCount * 2 || uint8_t((*File)[TypeOffset]) != TrueColor || Word(WidthOffset) != ThumbnailWidth ||
         Word(HeightOffset) != ThumbnailHeight || uint8_t((*File)[DepthOffset]) != Depth)
     {
@@ -711,6 +715,7 @@ bool WriteSession(const std::filesystem::path& PlayerFolder, const bool bDefault
     std::filesystem::path Folder = DefaultSessionFolder(PlayerFolder);
     std::string Leaf(DefaultFolderName);
     std::error_code Error;
+
     if (!bDefault)
     {
         const std::vector<std::pair<int, std::filesystem::path>> Existing = NumberedSessions(PlayerFolder);
@@ -733,6 +738,7 @@ bool WriteSession(const std::filesystem::path& PlayerFolder, const bool bDefault
     const std::string Relative = std::format("session\\{}\\{}", PlayerFolder.filename().string(), Leaf);
     bool bWritten = WriteFileText(SessionFile(Written, "3do"), Objects) && WriteFileText(Folder / LastFileName, FormatLastText(Written, Relative));
     constexpr size_t PixelCount = size_t(ThumbnailWidth) * ThumbnailHeight;
+
     if (!bDefault && Thumbnail.size() == PixelCount)
     {
         std::string Tga(18, '\0');
@@ -853,6 +859,7 @@ std::expected<std::string, std::string> VerifySessions(FResourceArchive& Archive
         constexpr int SavedTargetPose = 5;
         constexpr int SavedTilt = 4;
         constexpr int SlowerTurn = 7;
+
         if (const auto Actor = std::ranges::find_if(Bodies, [&](const FObjectBody& Body) { return Body.Actor && !Level->Objects[Body.ObjectIndex].bRemoved; }); Actor != Bodies.end())
         {
             Actor->State.Velocity = SavedVelocity;
@@ -921,6 +928,7 @@ std::expected<std::string, std::string> VerifySessions(FResourceArchive& Archive
         const auto Carrier = std::ranges::find_if(Carried, [](const std::vector<size_t>& Objects) { return !Objects.empty(); });
         const std::optional<size_t> ReadFound = Carrier != Carried.end() ? std::optional(size_t(Carrier - Carried.begin())) : FindPlayerObject(*Read);
         const auto ReadPlayer = ReadFound ? Read->Objects.begin() + std::ptrdiff_t(*ReadFound) : Read->Objects.end();
+
         if (ReadPlayer == Read->Objects.end() || Read->DifficultyLevel != int(DifficultyLevel))
         {
             return std::unexpected(std::format("{}: the session lost its player or difficulty", LevelPath));
@@ -994,6 +1002,7 @@ std::expected<std::string, std::string> VerifySessions(FResourceArchive& Archive
     std::expected<FLevel, std::string> Cave = LoadLevel(Archive, "cave\\t1c1");
     const std::vector<FSavingPlot> Plots = Cave ? FindSavingPlots(*Cave) : std::vector<FSavingPlot>{};
     const auto Plot = std::ranges::find_if(Plots, [](const FSavingPlot& Saving) { return Saving.Plot.has_value(); });
+
     if (Plot == Plots.end())
     {
         return std::unexpected("cave\\t1c1 has no saving plot");
@@ -1028,6 +1037,7 @@ std::expected<std::string, std::string> VerifySessions(FResourceArchive& Archive
     const std::vector<uint32_t> PoorSaves = Stand(Poor);
     const std::vector<uint32_t> RichSaves = Stand(Rich);
     constexpr uint32_t SaveDelay = 5500;
+
     if (!PoorSaves.empty() || RichSaves.size() != 1 || RichSaves.front() < SaveDelay || Rich.Money != 0.f)
     {
         return std::unexpected("the saving plot did not save once after 5.5 seconds for its cost");

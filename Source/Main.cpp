@@ -86,6 +86,7 @@ std::expected<FLaunchOptions, std::string> ParseLaunchOptions(const std::span<co
         const auto IsOption = [](const std::string& Text) { return Text.starts_with("--") || Text == "-h"; };
         const bool bHasValue = Index + 1 < Arguments.size() && !IsOption(Arguments[Index + 1]);
         const auto Switch = std::ranges::find(Switches, std::string_view(Argument), &std::pair<std::string_view, bool FLaunchOptions::*>::first);
+
         if (Switch != Switches.end())
         {
             Options.*Switch->second = true;
@@ -114,6 +115,7 @@ std::expected<FLaunchOptions, std::string> ParseLaunchOptions(const std::span<co
             const std::string& Value = Arguments[++Index];
             float X = 0.f;
             float Y = 0.f;
+
             if (Argument == "--dump-gaf")
             {
                 Options.DumpGafPath = Value;
@@ -251,6 +253,7 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
         const std::string& Tool = Arguments.front();
         const size_t MaxOperands = Tool == "--verify-extract" ? 1 : 2;
         const std::span<const std::string> Operands = std::span(Arguments).subspan(1);
+
         if (Operands.empty() || Operands.size() > MaxOperands || std::ranges::any_of(Operands, [](const std::string& Operand) { return Operand.starts_with("--"); }))
         {
             return Fail(Tool == "--extract"    ? "Usage: --extract <game folder | archive.rsc> [<output folder>]"
@@ -286,6 +289,7 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
     const bool bDataPathGiven = Options.DataPath.has_value();
     bool bRememberDataPath = bDataPathGiven;
     const std::filesystem::path GameFolderFile = UserDataDirectory() / "game-folder.txt";
+
     if (!Options.DataPath)
     {
         const auto Directory = ExecutableDirectory();

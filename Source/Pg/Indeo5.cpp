@@ -597,6 +597,7 @@ std::expected<void, std::string> DecodeBand(FBitReader& Reader, FPlane& Plane, c
     const bool bChecksum = Reader.Read(1) != 0;
     const uint32_t Checksum = bChecksum ? Reader.Read(16) : 0;
     const uint32_t Quantiser = std::min(Reader.Read(5), QuantiserLevels - 1);
+
     if ((Flags & BandFlag::Extension) != 0)
     {
         Reader.Align();
@@ -663,6 +664,7 @@ std::expected<void, std::string> DecodeBand(FBitReader& Reader, FPlane& Plane, c
             const uint32_t X = Left + (Block & 1) * Plane.BlockSize;
             const uint32_t Y = Top + (Block >> 1) * Plane.BlockSize;
             int16_t* const Out = Plane.Samples.data() + size_t{ Y } * Plane.Pitch + X;
+
             if ((CodedBlocks[Macroblock] >> Block & 1) == 0)
             {
                 const int16_t Flat = int16_t((Dc + 1) >> 1);
@@ -849,6 +851,7 @@ void FDecoder::ConvertToRgba(const std::span<uint32_t> Pixels) const
     constexpr uint32_t Opaque = 0xffu << 24;
     const uint32_t Width = GetWidth();
     const uint32_t Height = GetHeight();
+
     if (Pixels.size() < size_t{ Width } * Height)
     {
         return;

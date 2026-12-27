@@ -442,6 +442,7 @@ void FDiscovery::Poll(const uint32_t NowMilliseconds)
                 const std::string Addr(Ip.data());
                 const std::string HostName = CleanDiscoveryName(Datagram.substr(Reply.size()));
                 const auto Existing = std::ranges::find(Found, Addr, &FFoundGame::Address);
+
                 if (Existing != Found.end())
                 {
                     const size_t Index = size_t(Existing - Found.begin());
@@ -507,6 +508,7 @@ std::optional<std::pair<std::string, uint16_t>> ParseAddress(const std::string_v
     uint16_t Port = 0;
     const std::string_view PortText = Text.substr(Colon + 1);
     const auto [End, Error] = std::from_chars(PortText.data(), PortText.data() + PortText.size(), Port);
+
     if (Colon == 0 || Error != std::errc{} || End != PortText.data() + PortText.size() || Port == 0)
     {
         return std::nullopt;
