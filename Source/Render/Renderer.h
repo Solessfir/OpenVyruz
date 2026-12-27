@@ -105,7 +105,7 @@ public:
     const std::array<int32_t, 3>& GetGamma() const;
     const std::array<int32_t, 3>& GetUserGamma() const;
     // The Vulkan device's name, which the Video menu shows as its device.
-    std::string GetDeviceName() const;
+    const std::string& GetDeviceName() const;
     // Copies the next finished frame's 640x480 view for TakeCapture, which shrinks it to Width by Height.
     // The copy is taken before the gamma, which the original's hardware ramp kept out of its surfaces.
     void RequestCapture(uint32_t Width, uint32_t Height);
