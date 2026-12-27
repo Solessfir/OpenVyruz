@@ -100,7 +100,10 @@ FTarget MapEntry(const std::string_view Name)
     std::string Stem = Dot == std::string::npos ? File : File.substr(0, Dot);
     std::string Extension = Dot == std::string::npos ? std::string() : File.substr(Dot + 1);
     std::ranges::transform(Extension, Extension.begin(), [](const char Character) { return char(std::tolower(uint8_t(Character))); });
-    Parts.pop_back();
+    if (!Parts.empty())
+    {
+        Parts.pop_back();
+    }
 
     FTarget Target{ .Extension = Extension };
     if (Parts.empty())
@@ -1433,7 +1436,11 @@ int RunExtract(const std::filesystem::path& Input, const std::optional<std::file
     Json.EndObject();
     {
         std::ofstream File(Root / "Manifest.json", std::ios::binary);
-        File << Json.GetText();
+        if (!File || !(File << Json.GetText()))
+        {
+            std::printf("FAIL cannot write %s\n", (Root / "Manifest.json").string().c_str());
+            ++Failed;
+        }
     }
 
     std::string Summary;

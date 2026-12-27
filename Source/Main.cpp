@@ -1177,7 +1177,7 @@ std::expected<FObjectSprites, std::string> CreateObjectSprites(FResourceArchive&
     const size_t ThreadCount = std::min(UniquePaths.size(), std::max<size_t>(1, std::thread::hardware_concurrency()));
     if (ThreadCount > 1)
     {
-        std::vector<std::thread> Threads;
+        std::vector<std::jthread> Threads;
         Threads.reserve(ThreadCount - 1);
         for (size_t Index = 1; Index < ThreadCount; ++Index)
         {
@@ -1185,10 +1185,6 @@ std::expected<FObjectSprites, std::string> CreateObjectSprites(FResourceArchive&
         }
 
         Worker();
-        for (std::thread& Thread : Threads)
-        {
-            Thread.join();
-        }
     }
     else
     {
@@ -1720,9 +1716,11 @@ void ShowNetworkFailure(GLFWwindow* const Window, FRenderer& Renderer, const FPa
 
 uint32_t DisplayFramePeriod()
 {
-    const GLFWvidmode* const DisplayMode = glfwGetVideoMode(glfwGetPrimaryMonitor());
-    const uint32_t RefreshMillihertz = DisplayMode && DisplayMode->refreshRate > 0 ? uint32_t(DisplayMode->refreshRate) * MillihertzPerHertz : 0;
-    return FramePeriodMilliseconds(RefreshMillihertz);
+    GLFWmonitor* const Monitor = glfwGetPrimaryMonitor();
+    const GLFWvidmode* const DisplayMode = Monitor ? glfwGetVideoMode(Monitor) : nullptr;
+    constexpr uint32_t FallbackRefreshHz = 60;
+    const uint32_t RefreshHz = DisplayMode && DisplayMode->refreshRate > 0 ? uint32_t(DisplayMode->refreshRate) : FallbackRefreshHz;
+    return std::max(1u, FramePeriodMilliseconds(RefreshHz * MillihertzPerHertz));
 }
 
 // The window's letterbox scale and the screen's top left in it.
@@ -2333,7 +2331,7 @@ void PlayIntro(GLFWwindow* const Window, FRenderer& Renderer, const std::filesys
     FInputPress Input(Window);
     const uint32_t Start = ClockMilliseconds();
     size_t Decoded = 0;
-    while (!glfwWindowShouldClose(Window))
+    while (!glfwWindowShouldClose(Window) && !bWorldEndedUnderMenu)
     {
         PollEvents(Window);
         if (Input.Poll())
@@ -2850,7 +2848,7 @@ bool ShowMenuUntil(GLFWwindow* const Window, FRenderer& Renderer, const FMenuArt
     FMenuState State = Art.Start(Menu);
     const uint32_t FramePeriod = DisplayFramePeriod();
     FFrameClock Clock(FramePeriod);
-    while (!glfwWindowShouldClose(Window))
+    while (!glfwWindowShouldClose(Window) && !bWorldEndedUnderMenu)
     {
         PollEvents(Window);
         const std::pair<int32_t, int32_t> Mouse = ScreenCursor(Window);
@@ -3586,7 +3584,7 @@ void RunNameListMenu(GLFWwindow* const Window, FRenderer& Renderer, const FMenuA
             std::filesystem::remove_all(Settings.Folder.parent_path() / Names[*Item], Error);
             Names.erase(Names.begin() + std::ptrdiff_t(*Item));
             Menu.Items.erase(Menu.Items.begin() + std::ptrdiff_t(*Item));
-            Menu.Items.insert(Menu.Items.begin() + std::ptrdiff_t(Names.size()), FMenuItem{});
+            Menu.Items.insert(Menu.Items.begin() + std::ptrdiff_t(std::min(Names.size(), MaxNames)), FMenuItem{});
             Menu.DefaultItem = Menu.Items.size() - 1;
         }
     }
@@ -3972,11 +3970,13 @@ std::unique_ptr<FCoopLink> RunCoopJoin(GLFWwindow* const Window, FRenderer& Rend
         }
         else if (*Item == AddressItem)
         {
-            if (std::optional<std::string> Typed = EditText(Window, Renderer, Art, Sheets, Menu, Random, AddressItem, Localize("Address : "), Address, MaxAddressLength, "\\/*?\"<>| "))
+            std::optional<std::string> Typed = EditText(Window, Renderer, Art, Sheets, Menu, Random, AddressItem, Localize("Address : "), Address, MaxAddressLength, "\\/*?\"<>| ");
+            if (!Typed)
             {
-                Address = std::move(*Typed);
+                continue;
             }
 
+            Address = std::move(*Typed);
             Target = Address;
         }
 
@@ -4006,7 +4006,7 @@ std::unique_ptr<FCoopLink> RunCoopJoin(GLFWwindow* const Window, FRenderer& Rend
             Link->Poll();
             Waiting.Items[0] = { .Text = Link->IsJoined() ? "Joined !" : "Joining ..." };
             Waiting.Items[1] = { .Text = Link->IsJoined() ? "Waiting for the host ..." : "" };
-            bCancelled = glfwGetKey(Window, GLFW_KEY_ESCAPE) == GLFW_PRESS;
+            bCancelled = glfwGetKey(Window, GLFW_KEY_ESCAPE) == GLFW_PRESS || GamepadMenuInput().bBack;
             return bCancelled || Link->IsLost() || Link->HasLevel();
         });
         if (Link->HasLevel())
@@ -4620,7 +4620,7 @@ void ApplyCheats(const FCheats& Cheats, FPlayerInventory& Inventory)
 std::optional<std::string> WaitForCoopLevel(GLFWwindow* const Window, FRenderer& Renderer, FCoopLink& Coop)
 {
     std::printf("Co-op: waiting for the host's level\n");
-    while (!glfwWindowShouldClose(Window))
+    while (!glfwWindowShouldClose(Window) && !bWorldEndedUnderMenu)
     {
         PollEvents(Window);
         Coop.Poll();
@@ -4655,7 +4655,10 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
     // A co-op client's level is the host's: it shows what the host sends and decides nothing of its own.
     const bool bPuppet = Coop && !Coop->IsHost();
     // SessionLoad (0042ba00) loads the session's .3do in place of the level's, which also sets the difficulty.
-    const std::optional<std::string> SessionObjects = Restore ? ReadSessionObjects(*Restore) : std::nullopt;
+    // A co-op client takes the host's session objects in memory without writing untrusted data to disk.
+    const std::optional<std::string> SessionObjects = bPuppet && Restore && Coop && Coop->GetLevelSession()
+        ? std::optional<std::string>(Coop->GetLevelSession()->Objects)
+        : Restore ? ReadSessionObjects(*Restore) : std::nullopt;
     if (Restore && !SessionObjects)
     {
         return std::unexpected(std::format("Cannot read the session in {}", Restore->Folder.string()));
@@ -4699,7 +4702,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
         ~FUploadBatchGuard() { Renderer.EndUploadBatch(); }
     };
     FPackedSheet PackedBlocks;
-    std::thread PackBlocksThread([&] { PackedBlocks = FRenderer::PackSpriteSheet(Level->Blocks); });
+    std::jthread PackBlocksThread([&] { PackedBlocks = FRenderer::PackSpriteSheet(Level->Blocks); });
     std::optional<FUploadBatchGuard> UploadBatch(std::in_place, Renderer);
     std::expected<FObjectSprites, std::string> Objects = CreateObjectSprites(Archive, Renderer, *Level);
     PackBlocksThread.join();
@@ -5981,7 +5984,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
         State.bInvisible = bPuppet ? Ship.bInvisible : State.bInvisible;
         Each.bNetFire = Ship.bFire;
         Each.bThrustInput = Ship.bThrust;
-        if (Combat && Ship.WeaponSlot != Each.Inventory.Arms.Slot)
+        if (Combat && Ship.WeaponSlot >= 1 && Ship.WeaponSlot <= Each.Inventory.Arms.SlotStates.size() && Ship.WeaponSlot != Each.Inventory.Arms.Slot)
         {
             FMessages Unheard;
             SelectPlayerWeapon(*Combat, Ship.WeaponSlot, Each.Inventory, Unheard);
@@ -6045,6 +6048,11 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
 
         for (const FObjectBody& Body : Bodies)
         {
+            if (Level->Objects[Body.ObjectIndex].bRemoved)
+            {
+                continue;
+            }
+
             Snapshot.Bodies.push_back({
                 .Object = uint32_t(Body.ObjectIndex),
                 .Position = Body.State.Position,
@@ -6108,7 +6116,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
     {
         for (const FCoopCreated& Object : Created)
         {
-            if (HostObjects.contains(Object.Object) || !Finite(Object.Position.X, Object.Position.Y))
+            if (Object.Object < PlacedObjects || HostObjects.contains(Object.Object) || !Finite(Object.Position.X, Object.Position.Y))
             {
                 continue;
             }
@@ -6129,6 +6137,8 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
             }
         }
     };
+    bool bFirstSnapshot = true;
+    std::vector<FObjectBody*> SnapshotBodyOf;
     const auto TakeSnapshot = [&](const FCoopSnapshot& Snapshot)
     {
         if (Combat)
@@ -6138,8 +6148,11 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
 
         bPaused = Snapshot.bPaused;
 
-        Local.Inventory.Money = Snapshot.Money;
-        Local.Inventory.Earned = Snapshot.Earned;
+        if (Finite(Snapshot.Money, Snapshot.Earned))
+        {
+            Local.Inventory.Money = Snapshot.Money;
+            Local.Inventory.Earned = Snapshot.Earned;
+        }
         Local.Inventory.Keys.clear();
         for (const FCoopKey& Key : Snapshot.Keys)
         {
@@ -6148,7 +6161,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
 
         for (const FCoopPlayer& Sent : Snapshot.Players)
         {
-            if (!Finite(Sent.Ship.Position.X, Sent.Ship.Position.Y, Sent.Energy, Sent.EnergyMax, Sent.Shield, Sent.ShieldMax) ||
+            if (Sent.Ship.Slot > Net::MaxPeers || !Finite(Sent.Ship.Position.X, Sent.Ship.Position.Y, Sent.Energy, Sent.EnergyMax, Sent.Shield, Sent.ShieldMax) ||
                 !std::ranges::all_of(Sent.Ammo, [](const float Count) { return std::isfinite(Count); }))
             {
                 continue;
@@ -6206,10 +6219,10 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
             }
 
             Owned.bHit = Owned.bHit || Sent.Energy + Sent.Shield < Owned.Energy + Owned.Shield;
-            Owned.Energy = Sent.Energy;
-            Owned.EnergyMax = Sent.EnergyMax;
-            Owned.Shield = Sent.Shield;
-            Owned.ShieldMax = Sent.ShieldMax;
+            Owned.Energy = std::max(0.f, Sent.Energy);
+            Owned.EnergyMax = std::max(0.f, Sent.EnergyMax);
+            Owned.Shield = std::max(0.f, Sent.Shield);
+            Owned.ShieldMax = std::max(0.f, Sent.ShieldMax);
             for (size_t Stock = 0; Stock < std::min(Sent.Ammo.size(), Owned.Ammo.size()); ++Stock)
             {
                 Owned.Ammo[Stock].Count = Sent.Ammo[Stock];
@@ -6257,21 +6270,27 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
             if (&Each != &Local && Each.State && !std::ranges::contains(Snapshot.Players, Each.Slot, [](const FCoopPlayer& Sent) { return Sent.Ship.Slot; }))
             {
                 Each.State.reset();
+                Each.DownTimer.reset();
+                Each.DeathTimer.reset();
+                Each.ReviveTime = 0;
+                Each.DownFxTimer = 0;
+                Each.bLocalHelping = false;
+                Each.bNetDead = false;
                 Each.Object->bRemoved = true;
                 RescaleHunters();
             }
         }
 
-        std::vector<FObjectBody*> BodyOf(Level->Objects.size(), nullptr);
+        SnapshotBodyOf.assign(Level->Objects.size(), nullptr);
         for (FObjectBody& Body : Bodies)
         {
-            BodyOf[Body.ObjectIndex] = &Body;
+            SnapshotBodyOf[Body.ObjectIndex] = &Body;
         }
 
         for (const FCoopBody& Sent : Snapshot.Bodies)
         {
             const std::optional<size_t> Index = LocalObject(Sent.Object);
-            FObjectBody* const Body = Index && *Index < BodyOf.size() ? BodyOf[*Index] : nullptr;
+            FObjectBody* const Body = Index && *Index < SnapshotBodyOf.size() ? SnapshotBodyOf[*Index] : nullptr;
             if (!Body || !Finite(Sent.Position.X, Sent.Position.Y, Sent.Energy, Sent.Shield))
             {
                 continue;
@@ -6319,7 +6338,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                 continue;
             }
 
-            if (FObjectBody* const Body = *Index < BodyOf.size() ? BodyOf[*Index] : nullptr)
+            if (FObjectBody* const Body = *Index < SnapshotBodyOf.size() ? SnapshotBodyOf[*Index] : nullptr; Body && !bFirstSnapshot)
             {
                 Body->Energy = 0.f;
                 Body->bDamaged = true;
@@ -6327,9 +6346,14 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
             else
             {
                 Object.bRemoved = true;
+                if (FObjectBody* const Body = *Index < SnapshotBodyOf.size() ? SnapshotBodyOf[*Index] : nullptr)
+                {
+                    Body->Energy = 0.f;
+                }
             }
         }
 
+        bFirstSnapshot = false;
         for (FPickup& Pickup : Pickups)
         {
             Pickup.Takers.clear();
@@ -6346,7 +6370,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
 
             for (const FLevelPlayer& Each : Players)
             {
-                if ((Slots & (1u << Each.Slot)) != 0)
+                if (Each.State && Each.Slot <= Net::MaxPeers && (Slots & (1u << Each.Slot)) != 0)
                 {
                     Pickup->Takers.push_back(Each.Index);
                 }
@@ -6594,6 +6618,12 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                         if (FLevelPlayer* const Gone = PlayerInSlot(Slot))
                         {
                             Gone->State.reset();
+                            Gone->DownTimer.reset();
+                            Gone->DeathTimer.reset();
+                            Gone->ReviveTime = 0;
+                            Gone->DownFxTimer = 0;
+                            Gone->bLocalHelping = false;
+                            Gone->bNetDead = false;
                             Gone->Object->bRemoved = true;
                         }
                     }
@@ -6622,26 +6652,34 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                         return FLevelEnd{ .Kind = ELevelEnd::Menu };
                     }
 
-                    if (std::optional<std::string> Next = Coop->TakeLevel(); Next && !NextLevel)
-                    {
-                        NextLevel = std::move(*Next);
-                    }
-
-                    // The host placed its screen messages in a 640-pixel view; this one may be wider.
-                    for (auto& [Message, Placement] : Coop->TakeMessages())
-                    {
-                        Message.X += Message.bWorld ? 0.f : float((Messages.ViewWidth - int32_t(ScreenWidth)) / 2);
-                        Messages.Add(std::move(Message), Placement);
-                    }
-
-                    for (const FVoiceLine& Line : Coop->TakeVoices())
-                    {
-                        QueueVoice(Line.Voice, Line.Delay, Line.Duration, Line.Hold);
-                    }
-
                     // Once the host has moved on, what it makes and sends is the next level's, and this level's ship would land there.
                     if (!NextLevel)
                     {
+                        if (std::optional<std::string> Next = Coop->TakeLevel())
+                        {
+                            NextLevel = std::move(*Next);
+                        }
+                    }
+
+                    if (!NextLevel)
+                    {
+                        // The host placed its screen messages in a 640-pixel view; this one may be wider.
+                        for (auto& [Message, Placement] : Coop->TakeMessages())
+                        {
+                            if (!Finite(Message.X, Message.Y, Message.VelocityX, Message.VelocityY))
+                            {
+                                continue;
+                            }
+
+                            Message.X += Message.bWorld ? 0.f : float((Messages.ViewWidth - int32_t(ScreenWidth)) / 2);
+                            Messages.Add(std::move(Message), Placement);
+                        }
+
+                        for (const FVoiceLine& Line : Coop->TakeVoices())
+                        {
+                            QueueVoice(Line.Voice, Line.Delay, Line.Duration, Line.Hold);
+                        }
+
                         TakeCreated(Coop->TakeCreated());
                         if (const std::optional<FCoopSnapshot> Snapshot = Coop->TakeSnapshot())
                         {
@@ -7226,7 +7264,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                         constexpr float ReviveEnergyShare = 0.3f;
                         constexpr float RespawnEnergyShare = 0.5f;
                         constexpr uint32_t BackColor = 0x80ff20;
-                        const bool bTeamLost = !bPuppet && IsCoop() && std::ranges::none_of(Players, Standing) && std::ranges::any_of(Players, [](const FLevelPlayer& Each) { return Each.DownTimer.has_value(); });
+                        const bool bTeamLost = !bPuppet && IsCoop() && std::ranges::none_of(Players, Standing) && std::ranges::any_of(Players, [](const FLevelPlayer& Each) { return Each.State && Each.DownTimer.has_value(); });
                         for (FLevelPlayer& Each : Players)
                         {
                             if (!Each.DownTimer || !Each.State)
@@ -7472,7 +7510,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
         return EndUnderMenu;
     };
 
-    while (!glfwWindowShouldClose(Window))
+    while (!glfwWindowShouldClose(Window) && !bWorldEndedUnderMenu)
     {
         PollEvents(Window);
         GameViewWidth = LevelViewWidth();
@@ -7570,7 +7608,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                 const std::optional<FLevelEnd> EndUnderMenu = OverWorld([&]
                 {
                     FRandom MenuRandom;
-                    const std::optional<ELevelEnd> Chosen = RunGameMenu(Window, Renderer, *MenuArt, *MenuSheets, Combat ? Combat->Random : MenuRandom, Settings, !bPuppet);
+                    const std::optional<ELevelEnd> Chosen = RunGameMenu(Window, Renderer, *MenuArt, *MenuSheets, Combat ? Combat->Random : MenuRandom, Settings, !bPuppet && Session.has_value());
                     End = bWorldEndedUnderMenu ? std::nullopt : Chosen;
                     // MenuGame fades its backdrop out however it closes, with fade.wav unless the game ends, and only a resumed game fades back in.
                     if (End != ELevelEnd::Quit)
@@ -7838,7 +7876,8 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                     const FLevelObject& Object = Level->Objects[Sprite.ObjectIndex];
                     const FCollisionPoint Drawn = GlideAt(Glide->second, Now);
                     Sprite.X += Drawn.X - Object.X;
-                    Sprite.Y += Drawn.Y - Object.Y;                }
+                    Sprite.Y += Drawn.Y - Object.Y;
+                }
             }
         }
 
@@ -8023,10 +8062,12 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
         }
 
         Renderer.SetViewShift(float(OriginX - CameraX) + ShakeX, float(OriginY - CameraY) + ShakeY);
-        const uint32_t FirstX = uint32_t(OriginX) / BlockWidth;
-        const uint32_t FirstY = uint32_t(OriginY) / BlockHeight;
-        const uint32_t EndX = std::min(Level->GridWidth, (uint32_t(OriginX) + uint32_t(GameViewWidth) - 1) / BlockWidth + 1);
-        const uint32_t EndY = std::min(Level->GridHeight, (uint32_t(OriginY) + uint32_t(ScreenHeight) - 1) / BlockHeight + 1);
+        const uint32_t ClampedOriginX = uint32_t(std::max(0, OriginX));
+        const uint32_t ClampedOriginY = uint32_t(std::max(0, OriginY));
+        const uint32_t FirstX = ClampedOriginX / BlockWidth;
+        const uint32_t FirstY = ClampedOriginY / BlockHeight;
+        const uint32_t EndX = std::min(Level->GridWidth, (ClampedOriginX + uint32_t(GameViewWidth) - 1) / BlockWidth + 1);
+        const uint32_t EndY = std::min(Level->GridHeight, (ClampedOriginY + uint32_t(ScreenHeight) - 1) / BlockHeight + 1);
         // Runtime FX join the placed objects in the original depth order.
         std::vector<FObjectSprite> Sprites = Objects->Sprites;
         if (Combat)
@@ -9074,7 +9115,15 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
 
             if (*LiftFadeStep >= FadeQuarters)
             {
-                Carried = CarriedNow();
+                if (bPuppet && Local.DownTimer)
+                {
+                    Carried.reset();
+                }
+                else
+                {
+                    Carried = CarriedNow();
+                }
+
                 return FLevelEnd{ .Kind = ELevelEnd::Lift, .NextLevel = *NextLevel };
             }
         }
@@ -9443,13 +9492,18 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
         return bFrameLoop && Collision && Movement && Paths && Demo && Combat && Patrols && Doors && SessionCheck && bScores && bBoundKeys && InfoScreens ? 0 : 1;
     }
 
+    if (bHostCoop && JoinAddress)
+    {
+        return Fail("--host and --join do not go together.");
+    }
+
     FSettings Settings = LoadSettings(Archive, DataPath->parent_path());
     // Overlap audio device init and panel/menu GAF decoding with GLFW + Vulkan init on the main thread.
     std::expected<FPanel, std::string> Panel = std::unexpected(std::string("unloaded"));
     std::expected<FMenuArt, std::string> MenuArt = std::unexpected(std::string("unloaded"));
     FAudio Audio(Archive);
     bool bAudioOpened = false;
-    std::thread StartupThread([&]
+    std::jthread StartupThread([&]
     {
         if (FResourceArchive BgArchive; BgArchive.Open(*DataPath))
         {
@@ -9546,6 +9600,7 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
     {
         const std::optional<std::pair<std::string, uint16_t>> Address = Net::ParseAddress(*JoinAddress);
         Coop = Address ? FCoopLink::Join(Address->first, Address->second, Settings.PlayerName) : nullptr;
+        bSkipMenu = true;
     }
 
     if ((bHostCoop || JoinAddress) && !Coop)
@@ -9721,10 +9776,9 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
             Restore.reset();
             const std::optional<FCoopSession>& Shared = Coop->GetLevelSession();
             const std::optional<FSession> Parsed = Shared ? ParseLastText(Shared->LastText) : std::nullopt;
-            const std::filesystem::path Folder = UserDataDirectory() / "Coop";
-            if (Parsed && Parsed->LevelPath == Path && WriteSession(Folder, true, *Parsed, Shared->Objects))
+            if (Parsed && Parsed->LevelPath == Path)
             {
-                Restore = ReadSession(DefaultSessionFolder(Folder));
+                Restore = *Parsed;
                 Carried.reset();
             }
         }
@@ -9808,7 +9862,7 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
         {
             Path = End->NextLevel;
         }
-        else if (End->Kind == ELevelEnd::Restart)
+        else if (End->Kind == ELevelEnd::Restart && Session)
         {
             // SessionLoad mode 2 loads the default session.
             Path = Session->LevelPath;
