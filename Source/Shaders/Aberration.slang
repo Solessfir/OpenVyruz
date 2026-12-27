@@ -1,8 +1,9 @@
-// The port's hit flash: red and blue drawn apart from green, outward from the middle and more toward the edges, as a lens fringes.
+// The port's hit flash and downed-player desaturation: red and blue part from green toward the edges, and Desaturate/Brightness wash the view out.
 struct PushConstants
 {
     float2 MaxOffset; // the split at the view's edge, in UV
-    float2 Padding;
+    float Desaturate; // 0 to 1, how much color leaves the view
+    float Brightness; // 1 = normal, < 1 dims the view
     float4 Unused;
 };
 
@@ -35,5 +36,8 @@ float4 fragmentMain(VertexOutput Input) : SV_Target
     const float Red = Source.Sample(Input.Uv - Offset).r;
     const float Green = Source.Sample(Input.Uv).g;
     const float Blue = Source.Sample(Input.Uv + Offset).b;
-    return float4(Red, Green, Blue, 1.0);
+    float3 Color = float3(Red, Green, Blue);
+    const float Luma = dot(Color, float3(0.299, 0.587, 0.114));
+    Color = lerp(Color, float3(Luma, Luma, Luma), Push.Desaturate) * Push.Brightness;
+    return float4(Color, 1.0);
 }

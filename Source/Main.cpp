@@ -4400,6 +4400,7 @@ struct FLevelPlayer
     // The port's co-op: a player out of energy is down for this long, unable to steer or fire and left alone by the enemies, unless a teammate stays close long enough to bring it back.
     std::optional<int32_t> DownTimer;
     int32_t ReviveTime = 0;
+    uint32_t DownFxTimer = 0;
     // The times the player came back where the team last saved: the host's count moves a client's ship there, and the client's own comes back with its ship.
     uint32_t Respawns = 0;
     // The forward input of the last step, which a blocked motor answers with start-engine.wav, and the fire input, which the voices follow.
@@ -5157,7 +5158,8 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
     // The port's co-op messages about one player, centred as the original's key and code messages are: that player reads its own words and every other player the others'.
     const auto SayToPlayers = [&](const FLevelPlayer& Subject, const std::string& Own, const std::string& Others, const uint32_t Color)
     {
-        constexpr int32_t CentreOffset = -100;
+        constexpr int32_t CentreOffsetX = -180;
+        constexpr int32_t CentreOffsetY = -100;
         constexpr uint32_t LifeMilliseconds = 3000;
         constexpr uint32_t Font = 6;
         for (FLevelPlayer& Viewer : Players)
@@ -5165,8 +5167,8 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
             FMessages& Shown = &Viewer == &Local ? Messages : Viewer.Messages;
             Shown.Add({
                 .Text = &Viewer == &Subject ? Own : Others,
-                .X = float((Shown.ViewWidth >> 1) + CentreOffset),
-                .Y = float((int32_t(ScreenHeight) >> 1) + CentreOffset),
+                .X = float((Shown.ViewWidth >> 1) + CentreOffsetX),
+                .Y = float((int32_t(ScreenHeight) >> 1) + CentreOffsetY),
                 .LifeMilliseconds = LifeMilliseconds,
                 .Font = Font,
                 .Color = { .Diffuse = Color },
@@ -7034,7 +7036,7 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                                 Each.ReviveTime = 0;
                                 Each.State->bDying = true;
                                 Owned.Energy = 0.f;
-                                SayToPlayers(Each, Format("You are down !\nStay close to a teammate to get back up."), Format("%s is down !\nGet close to bring them back.", NameOf(Each)), DownColor);
+                                SayToPlayers(Each, Format("You are down !\nStay close to a teammate\nto get back up."), Format("%s is down !\nGet close to bring them back.", NameOf(Each)), DownColor);
                             }
 
                             if (!Each.DeathTimer && !Each.DownTimer && Owned.Energy <= 0.f && (!bPuppet || Each.bNetDead))
@@ -7062,19 +7064,39 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                         // With every player down at once the team is lost: each downed ship dies as a lone player's does, and the local one's death ends the game.
                         constexpr float ReviveRange = 100.f;
                         constexpr int32_t ReviveMilliseconds = 2000;
+                        constexpr uint32_t DownFxIntervalMilliseconds = 450;
                         constexpr float ReviveEnergyShare = 0.3f;
                         constexpr float RespawnEnergyShare = 0.5f;
                         constexpr uint32_t BackColor = 0x80ff20;
                         const bool bTeamLost = !bPuppet && IsCoop() && std::ranges::none_of(Players, Standing) && std::ranges::any_of(Players, [](const FLevelPlayer& Each) { return Each.DownTimer.has_value(); });
                         for (FLevelPlayer& Each : Players)
                         {
-                            if (bPuppet || !Each.DownTimer || !Each.State)
+                            if (!Each.DownTimer || !Each.State)
                             {
+                                Each.ReviveTime = 0;
+                                Each.DownFxTimer = 0;
                                 continue;
                             }
 
                             FPlayerState& State = *Each.State;
                             FPlayerInventory& Owned = Each.Inventory;
+                            const bool bHelped = std::ranges::any_of(Players, [&](const FLevelPlayer& Other)
+                            {
+                                return &Other != &Each && Standing(Other) && std::hypot(Other.State->Position.X - State.Position.X, Other.State->Position.Y - State.Position.Y) <= ReviveRange;
+                            });
+                            Each.ReviveTime = bHelped ? std::min(ReviveMilliseconds, Each.ReviveTime + int32_t(StepMilliseconds)) : 0;
+                            Each.DownFxTimer += StepMilliseconds;
+                            if (Combat && Each.Object && Each.DownFxTimer >= DownFxIntervalMilliseconds)
+                            {
+                                Each.DownFxTimer %= DownFxIntervalMilliseconds;
+                                SpawnDownSpark(*Combat, State.Position, float(Each.Object->Altitude));
+                            }
+
+                            if (bPuppet)
+                            {
+                                continue;
+                            }
+
                             const bool bLocal = &Each == &Local;
                             if (bTeamLost)
                             {
@@ -7097,11 +7119,6 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                                 continue;
                             }
 
-                            const bool bHelped = std::ranges::any_of(Players, [&](const FLevelPlayer& Other)
-                            {
-                                return &Other != &Each && Standing(Other) && std::hypot(Other.State->Position.X - State.Position.X, Other.State->Position.Y - State.Position.Y) <= ReviveRange;
-                            });
-                            Each.ReviveTime = bHelped ? Each.ReviveTime + int32_t(StepMilliseconds) : 0;
                             *Each.DownTimer -= int32_t(StepMilliseconds);
                             const bool bRevived = Each.ReviveTime >= ReviveMilliseconds;
                             if (!bRevived && *Each.DownTimer > 0)
@@ -8348,20 +8365,27 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
 
             constexpr uint32_t EnergyColor = 0x58c858;
             constexpr uint32_t ShieldColor = 0xd84a38;
-            constexpr uint32_t DownColor = 0x902010;
             constexpr float DrawScale = 1.f / RingScale;
-            // Seen through, so the ring stays a hint on the ground rather than a target.
+            // Seen through, so the ring stays a hint on the ground rather than a target; a downed ring pulses brighter so it reads against dark terrain.
             constexpr float RingAlpha = 0.7f;
-            const auto Band = [&](const FCollisionPoint Center, const size_t FirstFrame, const float Share, const uint32_t Color)
+            constexpr float DownRingAlpha = 0.9f;
+            constexpr uint32_t DownPulseMilliseconds = 700;
+            constexpr float DownTwoPi = 6.2831853f;
+            constexpr float ReviveDuration = 2000.f;
+            const float DownPulse = 0.5f - 0.5f * std::cos(float(ClockMilliseconds() % DownPulseMilliseconds) / float(DownPulseMilliseconds) * DownTwoPi);
+            const uint32_t DownRingColor = (uint32_t(std::lround(128.f + 127.f * DownPulse)) << 16)
+                | (uint32_t(std::lround(24.f + 24.f * DownPulse)) << 8)
+                | uint32_t(std::lround(16.f + 16.f * DownPulse));
+            const auto Band = [&](const FCollisionPoint Center, const size_t FirstFrame, const float Share, const uint32_t Color, const float Alpha)
             {
                 const size_t Step = size_t(std::lround(std::clamp(Share, 0.f, 1.f) * float(RingSteps)));
                 const float X = Center.X - float(OriginX) - float(RingFrameWidth) * DrawScale * 0.5f;
                 const float Y = Center.Y - float(OriginY) - float(RingFrameHeight) * DrawScale * 0.5f;
-                Renderer.DrawSprite(*RingSheet, FirstFrame + Step, X, Y, false, false, ESpriteBlend::SoftAlpha, DrawScale, DrawScale, UINT32_MAX, Color, 0, RingAlpha);
+                Renderer.DrawSprite(*RingSheet, FirstFrame + Step, X, Y, false, false, ESpriteBlend::SoftAlpha, DrawScale, DrawScale, UINT32_MAX, Color, 0, Alpha);
             };
             for (const FLevelPlayer& Each : Players)
             {
-                if (&Each == &Local || !Each.State || Each.DeathTimer || Each.State->bInvisible)
+                if ((&Each == &Local && !Each.DownTimer) || !Each.State || Each.DeathTimer || Each.State->bInvisible)
                 {
                     continue;
                 }
@@ -8371,8 +8395,17 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                 const FCollisionPoint Center = Glide != Glides.end() ? GlideAt(Glide->second, ClockMilliseconds()) : Each.State->Position;
                 const FPlayerInventory& Owned = Each.Inventory;
                 constexpr size_t ShieldFrames = RingSteps + 1;
-                Band(Center, 0, Each.DownTimer ? 1.f : Owned.EnergyMax > 0.f ? Owned.Energy / Owned.EnergyMax : 0.f, Each.DownTimer ? DownColor : EnergyColor);
-                Band(Center, ShieldFrames, Each.DownTimer ? 1.f : Owned.ShieldMax > 0.f ? Owned.Shield / Owned.ShieldMax : 0.f, Each.DownTimer ? DownColor : ShieldColor);
+                if (Each.DownTimer)
+                {
+                    const float ReviveShare = float(Each.ReviveTime) / ReviveDuration;
+                    Band(Center, 0, ReviveShare, EnergyColor, DownRingAlpha);
+                    Band(Center, ShieldFrames, 1.f, DownRingColor, DownRingAlpha);
+                }
+                else
+                {
+                    Band(Center, 0, Owned.EnergyMax > 0.f ? Owned.Energy / Owned.EnergyMax : 0.f, EnergyColor, RingAlpha);
+                    Band(Center, ShieldFrames, Owned.ShieldMax > 0.f ? Owned.Shield / Owned.ShieldMax : 0.f, ShieldColor, RingAlpha);
+                }
             }
         }
 
@@ -8460,10 +8493,13 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
 
         // The port's bloom glows around the level's lights, under the messages and the panel.
         Renderer.Bloom();
-        if (HitFlash > 0.f)
+        constexpr float DownDesaturate = 0.72f;
+        constexpr float DownBrightness = 0.85f;
+        const bool bLocalDown = Local.DownTimer.has_value();
+        if (HitFlash > 0.f || bLocalDown)
         {
             constexpr float HitFlashMilliseconds = 250.f;
-            Renderer.Aberrate(HitFlash);
+            Renderer.Aberrate(HitFlash, bLocalDown ? DownDesaturate : 0.f, bLocalDown ? DownBrightness : 1.f);
             HitFlash = std::max(0.f, HitFlash - float(DrawStepMilliseconds) / HitFlashMilliseconds);
         }
 

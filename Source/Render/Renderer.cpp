@@ -36,7 +36,9 @@ struct FBlurPush
 struct FAberrationPush
 {
     float MaxOffset[2] = {};
-    float Padding[6] = {};
+    float Desaturate = 0.f;
+    float Brightness = 1.f;
+    float Padding[4] = {};
 };
 static_assert(sizeof(FAberrationPush) == sizeof(FBlurPush));
 
@@ -1494,9 +1496,9 @@ void FRenderer::Bloom()
     DrawBlurPass(BlurLevels.front(), true, BloomStrength, BloomPipeline);
 }
 
-void FRenderer::Aberrate(const float Strength)
+void FRenderer::Aberrate(const float Strength, const float Desaturate, const float Brightness)
 {
-    if (!bCanBlur || Strength <= 0.f)
+    if (!bCanBlur || (Strength <= 0.f && Desaturate <= 0.f && Brightness >= 1.f))
     {
         return;
     }
@@ -1527,7 +1529,11 @@ void FRenderer::Aberrate(const float Strength)
 
     BeginRendering(VK_ATTACHMENT_LOAD_OP_LOAD);
     const float Split = std::clamp(Strength, 0.f, 1.f) * MaxSplit;
-    const FAberrationPush Push{ .MaxOffset = { Split / ViewWidth, Split / ScreenHeight } };
+    const FAberrationPush Push{
+        .MaxOffset = { Split / ViewWidth, Split / ScreenHeight },
+        .Desaturate = std::clamp(Desaturate, 0.f, 1.f),
+        .Brightness = std::clamp(Brightness, 0.f, 1.f),
+    };
     vkCmdBindPipeline(Cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, AberrationPipeline);
     vkCmdBindDescriptorSets(Cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, BlurLayout, 0, 1, &ViewCopy.DescriptorSet, 0, nullptr);
     vkCmdPushConstants(Cmd, BlurLayout, VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(Push), &Push);

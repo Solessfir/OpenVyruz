@@ -397,7 +397,7 @@ constexpr FTranslation PortTranslations[] = {
     { "The game is full.", "В игре нет мест." },
     { "The host plays another version.", "У хоста другая версия игры." },
     { "The lift waits for the others.", "Лифт ждет остальных." },
-    { "You are down !\nStay close to a teammate to get back up.", "Вы подбиты !\nДержитесь рядом с напарником, чтобы подняться." },
+    { "You are down !\nStay close to a teammate\nto get back up.", "Вы подбиты !\nДержитесь рядом с напарником,\nчтобы подняться." },
 };
 
 const std::unordered_map<std::string_view, std::string>& RussianTexts()

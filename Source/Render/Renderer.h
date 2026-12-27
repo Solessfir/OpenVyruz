@@ -101,8 +101,8 @@ public:
     void BlurView(uint32_t Tint);
     // Adds a soft glow around what additive sprites drew this frame and nothing has covered since, as the view's alpha marks it.
     void Bloom();
-    // The port's hit flash: red and blue part from green toward the view's edges, by Strength from 0 to 1.
-    void Aberrate(float Strength);
+    // The port's hit flash and downed-player desaturation: red and blue part from green toward the view's edges by Strength (0 to 1), Desaturate (0 to 1) washes out color, Brightness scales luminance.
+    void Aberrate(float Strength, float Desaturate = 0.f, float Brightness = 1.f);
     // ScoreHighlightRow at 00401410: blends what is drawn in the rectangle onto itself, twice as bright, saturating.
     void DoubleRect(float X, float Y, float Width, float Height);
     // Draws the gamma ramp over the frame and presents it.

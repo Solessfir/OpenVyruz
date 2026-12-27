@@ -5168,6 +5168,46 @@ void ThrowPlayerBounceSpark(FCombat& Combat, const FPlayerState& Player, const E
     }
 }
 
+void SpawnDownSpark(FCombat& Combat, const FCollisionPoint Position, const float Altitude)
+{
+    std::string_view Smoke;
+    for (const FWeaponClass& Weapon : Combat.Weapons)
+    {
+        if (!Weapon.SmokeEffect.empty())
+        {
+            Smoke = Weapon.SmokeEffect;
+            break;
+        }
+    }
+
+    std::string_view Spark;
+    for (const FAmmoClass& Ammo : Combat.AmmoClasses)
+    {
+        if (!Ammo.BounceEffects[0].empty())
+        {
+            Spark = Ammo.BounceEffects[0];
+            break;
+        }
+    }
+
+    const bool bUseSpark = !Spark.empty() && (Smoke.empty() || ((Combat.Clock / 400u) & 1u) != 0);
+    const std::string_view Chosen = bUseSpark ? Spark : Smoke;
+    if (Chosen.empty())
+    {
+        return;
+    }
+
+    // Offset deterministically from the game clock so co-op FX never touch the gameplay RNG streams.
+    constexpr float Spread = 12.f;
+    constexpr float AngleStep = 0.017f;
+    const float Angle = float(Combat.Clock) * AngleStep;
+    const FCollisionPoint Spot{
+        .X = Position.X + std::cos(Angle) * Spread,
+        .Y = Position.Y + std::sin(Angle) * Spread * 0.5f,
+    };
+    SpawnEffect(Combat, Chosen, Spot, Altitude);
+}
+
 void ExplodePlayer(FCombat& Combat, const FCollisionPoint Position, const float Altitude, const size_t PlayerObject)
 {
     const size_t Before = Combat.Effects.size();

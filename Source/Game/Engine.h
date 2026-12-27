@@ -1176,6 +1176,8 @@ const FObjectBody* StepPlayer(FPlayerState& Player, const FMovementClass& Class,
     const FLevel& Level, std::span<FObjectBody> Bodies = {}, FObjectBody* Self = nullptr, FPlayerKnock* PlayerHit = nullptr);
 // The player's bounce spark after its step (FUN_0043d140): only under Pinball, the Flipper-Bong FX.
 void ThrowPlayerBounceSpark(FCombat& Combat, const FPlayerState& Player, ESurprise Active);
+// Spawns a visual-only smoke or spark puff on a downed co-op ship from the level's loaded effects.
+void SpawnDownSpark(FCombat& Combat, FCollisionPoint Position, float Altitude);
 // Moves pushed bodies for one step, in object order. They run into the player like into any object, hurt it by their knocks, and a pushed mine goes off against it;
 // returns how far those mines push the player.
 // Actors look for the player, patrol, chase and shoot, then move like the player with the resulting command. Without combat they only patrol.
