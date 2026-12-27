@@ -24,16 +24,142 @@
 #include <GamepadMappings.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
+#include <expected>
 #include <filesystem>
 #include <format>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
+
+namespace
+{
+struct FLaunchOptions
+{
+    std::optional<std::filesystem::path> DataPath;
+
+    std::string LevelPath = "underground\\t1u1";
+    std::optional<std::pair<float, float>> Start;
+    FCheats Cheats;
+
+    // --level and --start skip the main menu at startup, --skipIntro only the intro before it.
+    bool bSkipMenu = false;
+    bool bSkipIntro = false;
+    bool bWindowed = false;
+
+    // A co-op game over the network (Coop.md).
+    bool bHostCoop = false;
+    std::optional<std::string> JoinAddress;
+
+    bool bVerifyGafs = false;
+    bool bVerifyLevels = false;
+    bool bVerifyGame = false;
+    bool bVerifyIntro = false;
+    std::optional<std::string> DumpGafPath;
+};
+
+constexpr std::array<std::pair<std::string_view, bool FLaunchOptions::*>, 8> Switches = { {
+    { "--host", &FLaunchOptions::bHostCoop },
+    { "--verify-gaf", &FLaunchOptions::bVerifyGafs },
+    { "--verify-levels", &FLaunchOptions::bVerifyLevels },
+    { "--verify-game", &FLaunchOptions::bVerifyGame },
+    { "--verify-intro", &FLaunchOptions::bVerifyIntro },
+    { "--skipintro", &FLaunchOptions::bSkipIntro },
+    { "--skip-intro", &FLaunchOptions::bSkipIntro },
+    { "--windowed", &FLaunchOptions::bWindowed },
+} };
+
+// Arguments are normalized; Given holds the same ones as typed, for the error messages.
+std::expected<FLaunchOptions, std::string> ParseLaunchOptions(const std::span<const std::string> Arguments, const std::span<char* const> Given)
+{
+    FLaunchOptions Options;
+    for (size_t Index = 0; Index < Arguments.size(); ++Index)
+    {
+        const std::string& Argument = Arguments[Index];
+        // A value never reads as an option, except --start's negative coordinates.
+        const auto IsOption = [](const std::string& Text) { return Text.starts_with("--") || Text == "-h"; };
+        const bool bHasValue = Index + 1 < Arguments.size() && !IsOption(Arguments[Index + 1]);
+        const auto Switch = std::ranges::find(Switches, std::string_view(Argument), &std::pair<std::string_view, bool FLaunchOptions::*>::first);
+        if (Switch != Switches.end())
+        {
+            Options.*Switch->second = true;
+        }
+        else if (bool FCheats::* const Cheat = CheatFlag(Argument))
+        {
+            Options.Cheats.*Cheat = true;
+        }
+        else if (Argument == "--join")
+        {
+            if (!bHasValue || !Net::ParseAddress(Arguments[Index + 1]))
+            {
+                return std::unexpected("--join takes the host's address, as 192.168.1.20 or 192.168.1.20:47210.");
+            }
+
+            Options.JoinAddress = Arguments[++Index];
+            Options.bSkipMenu = true;
+        }
+        else if (Argument == "--dump-gaf" || Argument == "--level" || Argument == "--start")
+        {
+            if (!bHasValue)
+            {
+                return std::unexpected(std::format("{} needs a value.", Argument));
+            }
+
+            const std::string& Value = Arguments[++Index];
+            float X = 0.f;
+            float Y = 0.f;
+            if (Argument == "--dump-gaf")
+            {
+                Options.DumpGafPath = Value;
+            }
+            else if (Argument == "--start" && std::sscanf(Value.c_str(), "%f,%f", &X, &Y) == 2)
+            {
+                Options.Start = { X, Y };
+                Options.bSkipMenu = true;
+            }
+            else if (Argument == "--start")
+            {
+                return std::unexpected("--start takes a world position as X,Y.");
+            }
+            else if (const std::optional<std::string> Level = LevelArgument(Value))
+            {
+                Options.LevelPath = *Level;
+                Options.bSkipMenu = true;
+            }
+            else
+            {
+                std::string Message = std::format("--level takes a number from 1 to {}, a level id such as 2.3, or a path such as cave\\t2c1:", CampaignLevels.size());
+                for (size_t Number = 0; Number < CampaignLevels.size(); ++Number)
+                {
+                    Message += std::format("\n  {:2}  {:<5} {}", Number + 1, CampaignLevels[Number].first, CampaignLevels[Number].second);
+                }
+
+                return std::unexpected(Message);
+            }
+        }
+        else if (IsOption(Argument) || Argument.starts_with("-"))
+        {
+            return std::unexpected(std::format("Unknown option {}.", Given[Index]));
+        }
+        else if (Options.DataPath)
+        {
+            return std::unexpected(std::format("Two game folders given: {} and {}.", Options.DataPath->string(), Argument));
+        }
+        else
+        {
+            Options.DataPath = Argument;
+        }
+    }
+
+    return Options;
+}
+}
 
 int main(const int ArgCount, char** const Args)
 {
@@ -150,117 +276,17 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
         return VerifyExtractRoundTrip(Operands[0]);
     }
 
-    std::optional<std::filesystem::path> DataPath;
-    std::string LevelPath = "underground\\t1u1";
-    // Development aid: --start X,Y spawns the player at that world position.
-    std::optional<std::pair<float, float>> Start;
-    bool bVerifyGafs = false;
-    bool bVerifyLevels = false;
-    bool bVerifyGame = false;
-    bool bVerifyIntro = false;
-    // --level and --start skip the main menu at startup, --skipIntro only the intro before it.
-    bool bSkipMenu = false;
-    bool bSkipIntro = false;
-    bool bWindowed = false;
-    // Development aid: --dump-gaf PATH lists an archive GAF's animations with their frame counts and durations.
-    std::optional<std::string> DumpGafPath;
-    FCheats Cheats;
-    // --host and --join: a co-op game over the network (Coop.md).
-    bool bHostCoop = false;
-    std::optional<std::string> JoinAddress;
-    const std::array<std::pair<std::string_view, bool*>, 8> Switches = { {
-        { "--host", &bHostCoop },
-        { "--verify-gaf", &bVerifyGafs },
-        { "--verify-levels", &bVerifyLevels },
-        { "--verify-game", &bVerifyGame },
-        { "--verify-intro", &bVerifyIntro },
-        { "--skipintro", &bSkipIntro },
-        { "--skip-intro", &bSkipIntro },
-        { "--windowed", &bWindowed },
-    } };
-
-    for (size_t Index = 0; Index < Arguments.size(); ++Index)
+    std::expected<FLaunchOptions, std::string> LaunchOptions = ParseLaunchOptions(Arguments, std::span(Args + 1, Arguments.size()));
+    if (!LaunchOptions)
     {
-        const std::string& Argument = Arguments[Index];
-        // A value never reads as an option, except --start's negative coordinates.
-        const auto IsOption = [](const std::string& Text) { return Text.starts_with("--") || Text == "-h"; };
-        const bool bHasValue = Index + 1 < Arguments.size() && !IsOption(Arguments[Index + 1]);
-        const auto Switch = std::ranges::find(Switches, std::string_view(Argument), &std::pair<std::string_view, bool*>::first);
-        if (Switch != Switches.end())
-        {
-            *Switch->second = true;
-        }
-        else if (bool FCheats::* const Cheat = CheatFlag(Argument))
-        {
-            Cheats.*Cheat = true;
-        }
-        else if (Argument == "--join")
-        {
-            if (!bHasValue || !Net::ParseAddress(Arguments[Index + 1]))
-            {
-                return Fail("--join takes the host's address, as 192.168.1.20 or 192.168.1.20:47210.");
-            }
-
-            JoinAddress = Arguments[++Index];
-            bSkipMenu = true;
-        }
-        else if (Argument == "--dump-gaf" || Argument == "--level" || Argument == "--start")
-        {
-            if (!bHasValue)
-            {
-                return Fail(std::format("{} needs a value.", Argument));
-            }
-
-            const std::string& Value = Arguments[++Index];
-            float X = 0.f;
-            float Y = 0.f;
-            if (Argument == "--dump-gaf")
-            {
-                DumpGafPath = Value;
-            }
-            else if (Argument == "--start" && std::sscanf(Value.c_str(), "%f,%f", &X, &Y) == 2)
-            {
-                Start = { X, Y };
-                bSkipMenu = true;
-            }
-            else if (Argument == "--start")
-            {
-                return Fail("--start takes a world position as X,Y.");
-            }
-            else if (const std::optional<std::string> Level = LevelArgument(Value))
-            {
-                LevelPath = *Level;
-                bSkipMenu = true;
-            }
-            else
-            {
-                std::string Message = std::format("--level takes a number from 1 to {}, a level id such as 2.3, or a path such as cave\\t2c1:", CampaignLevels.size());
-                for (size_t Number = 0; Number < CampaignLevels.size(); ++Number)
-                {
-                    Message += std::format("\n  {:2}  {:<5} {}", Number + 1, CampaignLevels[Number].first, CampaignLevels[Number].second);
-                }
-
-                return Fail(Message);
-            }
-        }
-        else if (IsOption(Argument) || Argument.starts_with("-"))
-        {
-            return Fail(std::format("Unknown option {}.", Args[Index + 1]));
-        }
-        else if (DataPath)
-        {
-            return Fail(std::format("Two game folders given: {} and {}.", DataPath->string(), Argument));
-        }
-        else
-        {
-            DataPath = Argument;
-        }
+        return Fail(LaunchOptions.error());
     }
 
-    const bool bDataPathGiven = DataPath.has_value();
+    FLaunchOptions& Options = *LaunchOptions;
+    const bool bDataPathGiven = Options.DataPath.has_value();
     bool bRememberDataPath = bDataPathGiven;
     const std::filesystem::path GameFolderFile = UserDataDirectory() / "game-folder.txt";
-    if (!DataPath)
+    if (!Options.DataPath)
     {
         const auto Directory = ExecutableDirectory();
         if (!Directory)
@@ -269,38 +295,38 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
             return 1;
         }
 
-        DataPath = *Directory / "vz-data.rsc";
+        Options.DataPath = *Directory / "vz-data.rsc";
         // An installed binary (such as /usr/bin from the Arch package) has no data beside it, so it uses the game folder last given on the command line or picked.
-        if (std::error_code Error; !std::filesystem::exists(*DataPath, Error))
+        if (std::error_code Error; !std::filesystem::exists(*Options.DataPath, Error))
         {
             std::string Remembered;
             if (std::ifstream File(GameFolderFile); std::getline(File, Remembered) && !Remembered.empty())
             {
-                DataPath = std::filesystem::path(std::u8string(Remembered.begin(), Remembered.end()));
+                Options.DataPath = std::filesystem::path(std::u8string(Remembered.begin(), Remembered.end()));
             }
         }
     }
     else
     {
         std::error_code Error;
-        if (std::filesystem::is_directory(*DataPath, Error))
+        if (std::filesystem::is_directory(*Options.DataPath, Error))
         {
-            *DataPath /= "vz-data.rsc";
+            *Options.DataPath /= "vz-data.rsc";
         }
     }
 
     FResourceArchive Archive;
     // Without a path on the command line, the player picks the game folder until it holds the archive or they cancel.
-    while (!Archive.Open(*DataPath))
+    while (!Archive.Open(*Options.DataPath))
     {
         const std::optional<std::filesystem::path> Picked = bDataPathGiven ? std::nullopt : PickFolder("Select the Vyruz folder (the one holding vz-data.rsc)");
         if (!Picked)
         {
-            std::fprintf(stderr, "Cannot open %s. Pass the game folder holding vz-data.rsc once; later runs remember it.\n", DataPath->string().c_str());
+            std::fprintf(stderr, "Cannot open %s. Pass the game folder holding vz-data.rsc once; later runs remember it.\n", Options.DataPath->string().c_str());
             return 1;
         }
 
-        DataPath = *Picked / "vz-data.rsc";
+        Options.DataPath = *Picked / "vz-data.rsc";
         bRememberDataPath = true;
     }
 
@@ -308,7 +334,7 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
     {
         std::error_code Error;
         std::filesystem::create_directories(GameFolderFile.parent_path(), Error);
-        const std::u8string Absolute = std::filesystem::absolute(*DataPath, Error).u8string();
+        const std::u8string Absolute = std::filesystem::absolute(*Options.DataPath, Error).u8string();
         std::ofstream(GameFolderFile) << std::string(Absolute.begin(), Absolute.end()) << '\n';
     }
 
@@ -321,27 +347,27 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
 
     std::printf("vz-data.rsc: %zu entries\n", Archive.GetEntryCount());
     std::fflush(stdout);
-    if (bVerifyGafs)
+    if (Options.bVerifyGafs)
     {
         // The slide show's archive, when it is there, takes the same Targa loader.
         size_t SlidesFailed = 0;
-        const size_t SlidesDecoded = LoadSlides(DataPath->parent_path(), &SlidesFailed).size();
+        const size_t SlidesDecoded = LoadSlides(Options.DataPath->parent_path(), &SlidesFailed).size();
         std::printf("Slides: %zu decoded, %zu failed\n", SlidesDecoded, SlidesFailed);
         const int GafResult = VerifyGafs(Archive);
         return SlidesFailed != 0 ? 1 : GafResult;
     }
 
-    if (bVerifyIntro)
+    if (Options.bVerifyIntro)
     {
-        return VerifyIntro(DataPath->parent_path());
+        return VerifyIntro(Options.DataPath->parent_path());
     }
 
-    if (DumpGafPath)
+    if (Options.DumpGafPath)
     {
-        const std::optional<FObjectGaf> Gaf = LoadObjectGaf(Archive, *DumpGafPath);
+        const std::optional<FObjectGaf> Gaf = LoadObjectGaf(Archive, *Options.DumpGafPath);
         if (!Gaf)
         {
-            std::fprintf(stderr, "Cannot decode %s\n", DumpGafPath->c_str());
+            std::fprintf(stderr, "Cannot decode %s\n", Options.DumpGafPath->c_str());
             return 1;
         }
 
@@ -358,7 +384,7 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
             std::printf("\n");
         }
 
-        const std::optional<std::vector<uint8_t>> File = Archive.Read(*DumpGafPath);
+        const std::optional<std::vector<uint8_t>> File = Archive.Read(*Options.DumpGafPath);
         const std::optional<std::vector<Font::FFont>> Fonts = File ? Font::LoadFonts(*File) : std::nullopt;
         for (size_t Index = 0; Fonts && Index < Fonts->size(); ++Index)
         {
@@ -370,12 +396,12 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
         return 0;
     }
 
-    if (bVerifyLevels)
+    if (Options.bVerifyLevels)
     {
         return VerifyLevels(Archive);
     }
 
-    if (bVerifyGame)
+    if (Options.bVerifyGame)
     {
         const bool bFrameLoop = VerifyFrameLoop();
         const std::expected<void, std::string> Collision = VerifyTerrainCollision();
@@ -403,12 +429,12 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
         return bFrameLoop && Collision && Movement && Paths && Demo && Combat && Patrols && Doors && SessionCheck && bScores && bBoundKeys && InfoScreens ? 0 : 1;
     }
 
-    if (bHostCoop && JoinAddress)
+    if (Options.bHostCoop && Options.JoinAddress)
     {
         return Fail("--host and --join do not go together.");
     }
 
-    FSettings Settings = LoadSettings(Archive, DataPath->parent_path());
+    FSettings Settings = LoadSettings(Archive, Options.DataPath->parent_path());
     // Overlap audio device init and panel/menu GAF decoding with GLFW + Vulkan init on the main thread.
     std::expected<FPanel, std::string> Panel = std::unexpected(std::string("unloaded"));
     std::expected<FMenuArt, std::string> MenuArt = std::unexpected(std::string("unloaded"));
@@ -416,7 +442,7 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
     bool bAudioOpened = false;
     std::jthread StartupThread([&]
     {
-        if (FResourceArchive BgArchive; BgArchive.Open(*DataPath))
+        if (FResourceArchive BgArchive; BgArchive.Open(*Options.DataPath))
         {
             Panel = FPanel::Load(BgArchive);
             MenuArt = FMenuArt::Load(BgArchive);
@@ -466,7 +492,7 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
         return 1;
     }
 
-    if (!bWindowed)
+    if (!Options.bWindowed)
     {
         SetFullscreen(Window, true);
     }
@@ -498,24 +524,24 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
 
     // The co-op link lives for the whole run; a client plays the levels the host announces.
     std::unique_ptr<FCoopLink> Coop;
-    if (bHostCoop && JoinAddress)
+    if (Options.bHostCoop && Options.JoinAddress)
     {
         return Fail("--host and --join do not go together.");
     }
 
-    if (bHostCoop)
+    if (Options.bHostCoop)
     {
         Coop = FCoopLink::Host(Net::DefaultPort, Settings.PlayerName);
-        bSkipMenu = true;
+        Options.bSkipMenu = true;
     }
-    else if (JoinAddress)
+    else if (Options.JoinAddress)
     {
-        const std::optional<std::pair<std::string, uint16_t>> Address = Net::ParseAddress(*JoinAddress);
+        const std::optional<std::pair<std::string, uint16_t>> Address = Net::ParseAddress(*Options.JoinAddress);
         Coop = Address ? FCoopLink::Join(Address->first, Address->second, Settings.PlayerName) : nullptr;
-        bSkipMenu = true;
+        Options.bSkipMenu = true;
     }
 
-    if ((bHostCoop || JoinAddress) && !Coop)
+    if ((Options.bHostCoop || Options.JoinAddress) && !Coop)
     {
         return Fail("The co-op game could not start its network.");
     }
@@ -535,7 +561,7 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
         GameAudio = &Audio;
     }
 
-    GameFolder = DataPath->parent_path();
+    GameFolder = Options.DataPath->parent_path();
     Settings.Folder = PlayerSessionFolder(GameFolder, Settings.PlayerName);
     std::optional<FCarriedPlayer> Carried;
     std::optional<FSession> Session = ReadSession(DefaultSessionFolder(Settings.Folder));
@@ -560,9 +586,9 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
 
     // VzRun's loop (VzMenuLoop at 00447820): the main menu, then levels until a menu or the game's end brings it back. New Game starts at LevelPath.
     int Result = 0;
-    bool bMenu = MenuArt && !bSkipMenu;
+    bool bMenu = MenuArt && !Options.bSkipMenu;
     // VzRun shows the story page (ShowStoryPage at 00447c80, read aloud, for up to 30 seconds), then plays the intro, before the main menu; --skipIntro skips both.
-    if (bMenu && Panel && !bSkipIntro)
+    if (bMenu && Panel && !Options.bSkipIntro)
     {
         constexpr int32_t StoryLeft = 0x80;
         constexpr uint32_t StoryMilliseconds = 30000;
@@ -580,9 +606,9 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
         Renderer.ReleaseSpriteSheets();
     }
 
-    if (bMenu && !bSkipIntro && FindIntro(DataPath->parent_path()))
+    if (bMenu && !Options.bSkipIntro && FindIntro(Options.DataPath->parent_path()))
     {
-        PlayIntro(Window, Renderer, DataPath->parent_path());
+        PlayIntro(Window, Renderer, Options.DataPath->parent_path());
     }
 
     // Then MusicLoad and MusicStart, before VzMenuLoop.
@@ -595,7 +621,7 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
     bool bNewGame = false;
     // A co-op client's next level, as the host announced it.
     std::optional<std::string> CoopPath;
-    for (std::string Path = LevelPath;;)
+    for (std::string Path = Options.LevelPath;;)
     {
         if (Coop && !Coop->IsHost())
         {
@@ -621,7 +647,7 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
         {
             FSession Chosen;
             std::unique_ptr<FCoopLink> MenuCoop;
-            const EMenuChoice Choice = RunMainMenu(Window, Renderer, Archive, *MenuArt, Session, Settings, DataPath->parent_path(), Chosen, MenuCoop);
+            const EMenuChoice Choice = RunMainMenu(Window, Renderer, Archive, *MenuArt, Session, Settings, Options.DataPath->parent_path(), Chosen, MenuCoop);
             Renderer.ReleaseSpriteSheets();
             if (Choice == EMenuChoice::Quit)
             {
@@ -636,7 +662,7 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
                 bMenu = false;
                 Carried.reset();
                 Restore = Chosen.Folder.empty() ? std::nullopt : std::optional(std::move(Chosen));
-                Path = Restore ? Restore->LevelPath : LevelPath;
+                Path = Restore ? Restore->LevelPath : Options.LevelPath;
                 bNewGame = Coop->IsHost() && !Restore;
                 if (!Coop->IsHost())
                 {
@@ -662,7 +688,7 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
             }
             else if (Choice != EMenuChoice::Coop)
             {
-                Path = Choice == EMenuChoice::NewGame ? LevelPath : Chosen.LevelPath;
+                Path = Choice == EMenuChoice::NewGame ? Options.LevelPath : Chosen.LevelPath;
                 bNewGame = Choice == EMenuChoice::NewGame;
                 Carried.reset();
                 Restore = Choice == EMenuChoice::NewGame ? std::nullopt : std::optional(std::move(Chosen));
@@ -696,7 +722,7 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
         }
 
         SetPuppetWorld(Coop && !Coop->IsHost());
-        const std::expected<FLevelEnd, std::string> End = RunLevel(Window, Renderer, Archive, Path, Start, Cheats, Carried, DebugLevels, Panel ? &*Panel : nullptr,
+        const std::expected<FLevelEnd, std::string> End = RunLevel(Window, Renderer, Archive, Path, Options.Start, Options.Cheats, Carried, DebugLevels, Panel ? &*Panel : nullptr,
             MenuArt ? &*MenuArt : nullptr, Session, Restore ? &*Restore : nullptr, Settings, Demo ? &*Demo : nullptr, bNewGame || Carried.has_value(), Demo ? nullptr : Coop.get());
         SetPuppetWorld(false);
         bNewGame = false;
@@ -714,13 +740,13 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
         }
 
         // --start places the player in the first level only.
-        Start.reset();
+        Options.Start.reset();
         // A demo always comes back to the menu.
         if (Demo && End && End->Kind != ELevelEnd::Quit)
         {
             Demo.reset();
             bMenu = MenuArt.has_value();
-            Path = LevelPath;
+            Path = Options.LevelPath;
             Carried.reset();
             continue;
         }
@@ -784,7 +810,7 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
         else
         {
             bMenu = MenuArt.has_value();
-            Path = LevelPath;
+            Path = Options.LevelPath;
             Carried.reset();
         }
     }
