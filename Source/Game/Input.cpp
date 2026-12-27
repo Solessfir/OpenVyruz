@@ -551,24 +551,24 @@ bool IsGamepadActionDown(const EAction Action)
 {
     switch (Action)
     {
-    case EAction::Fire:
-        return PadDown(GLFW_GAMEPAD_BUTTON_A) || Pad.Now.axes[GLFW_GAMEPAD_AXIS_RIGHT_TRIGGER] >= TriggerPressed;
-    case EAction::NextWeapon:
-        return PadDown(GLFW_GAMEPAD_BUTTON_RIGHT_BUMPER);
-    case EAction::Inventory:
-        return PadDown(GLFW_GAMEPAD_BUTTON_Y);
-    case EAction::Map:
-        return PadDown(GLFW_GAMEPAD_BUTTON_B);
-    case EAction::CyclePanels:
-        return Pad.bBackTap;
-    case EAction::PanelHelp:
-        return Pad.bBackHold;
-    case EAction::Menu:
-        return Pad.bStartTap;
-    case EAction::Help:
-        return Pad.bStartHold;
-    default:
-        return false;
+        case EAction::Fire:
+            return PadDown(GLFW_GAMEPAD_BUTTON_A) || Pad.Now.axes[GLFW_GAMEPAD_AXIS_RIGHT_TRIGGER] >= TriggerPressed;
+        case EAction::NextWeapon:
+            return PadDown(GLFW_GAMEPAD_BUTTON_RIGHT_BUMPER);
+        case EAction::Inventory:
+            return PadDown(GLFW_GAMEPAD_BUTTON_Y);
+        case EAction::Map:
+            return PadDown(GLFW_GAMEPAD_BUTTON_B);
+        case EAction::CyclePanels:
+            return Pad.bBackTap;
+        case EAction::PanelHelp:
+            return Pad.bBackHold;
+        case EAction::Menu:
+            return Pad.bStartTap;
+        case EAction::Help:
+            return Pad.bStartHold;
+        default:
+            return false;
     }
 }
 

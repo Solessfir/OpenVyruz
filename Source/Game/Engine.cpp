@@ -1925,30 +1925,30 @@ void AnnounceSurprise(const ESurprise Type)
     constexpr uint32_t BonusDuration = 2000;
     switch (Type)
     {
-    case ESurprise::ReverseCommands:
-    case ESurprise::Trap:
-    case ESurprise::WeaponJam:
-    case ESurprise::Darken:
-    case ESurprise::Extasy:
-    case ESurprise::LowSpeed:
-    case ESurprise::Pinball:
-    case ESurprise::Banana:
-    case ESurprise::BlockedMotor:
-        QueueVoice(EVoice::Malus, 0, MalusDuration, 0);
-        break;
-    case ESurprise::DestroyAround:
-    case ESurprise::TouchAndDestroy:
-    case ESurprise::AutoShieldUp:
-    case ESurprise::Invisible:
-    case ESurprise::CircularFire:
-    case ESurprise::TimeWarp:
-    case ESurprise::ReloadWeapons:
-    case ESurprise::Invulnerability:
-    case ESurprise::TripleFire:
-        QueueVoice(EVoice::Bonus, 0, BonusDuration, 0);
-        break;
-    default:
-        break;
+        case ESurprise::ReverseCommands:
+        case ESurprise::Trap:
+        case ESurprise::WeaponJam:
+        case ESurprise::Darken:
+        case ESurprise::Extasy:
+        case ESurprise::LowSpeed:
+        case ESurprise::Pinball:
+        case ESurprise::Banana:
+        case ESurprise::BlockedMotor:
+            QueueVoice(EVoice::Malus, 0, MalusDuration, 0);
+            break;
+        case ESurprise::DestroyAround:
+        case ESurprise::TouchAndDestroy:
+        case ESurprise::AutoShieldUp:
+        case ESurprise::Invisible:
+        case ESurprise::CircularFire:
+        case ESurprise::TimeWarp:
+        case ESurprise::ReloadWeapons:
+        case ESurprise::Invulnerability:
+        case ESurprise::TripleFire:
+            QueueVoice(EVoice::Bonus, 0, BonusDuration, 0);
+            break;
+        default:
+            break;
     }
 }
 
@@ -1987,35 +1987,35 @@ int32_t SurpriseTimeout(const ESurprise Type)
 {
     switch (Type)
     {
-    case ESurprise::ReverseCommands:
-    case ESurprise::WeaponJam:
-    case ESurprise::Extasy:
-    case ESurprise::CircularFire:
-    case ESurprise::Invulnerability:
-        return 10000;
-    case ESurprise::Trap:
-    case ESurprise::DestroyAround:
-    case ESurprise::Nop:
-        return 1;
-    case ESurprise::Darken:
-    case ESurprise::LowSpeed:
-    case ESurprise::Pinball:
-    case ESurprise::TripleFire:
-        return 20000;
-    case ESurprise::Banana:
-    case ESurprise::AutoShieldUp:
-    case ESurprise::ReloadWeapons:
-        return 15000;
-    case ESurprise::BlockedMotor:
-        return 5000;
-    case ESurprise::TouchAndDestroy:
-        return 8000;
-    case ESurprise::Invisible:
-        return 16000;
-    case ESurprise::TimeWarp:
-        return 12000;
-    default:
-        return 0;
+        case ESurprise::ReverseCommands:
+        case ESurprise::WeaponJam:
+        case ESurprise::Extasy:
+        case ESurprise::CircularFire:
+        case ESurprise::Invulnerability:
+            return 10000;
+        case ESurprise::Trap:
+        case ESurprise::DestroyAround:
+        case ESurprise::Nop:
+            return 1;
+        case ESurprise::Darken:
+        case ESurprise::LowSpeed:
+        case ESurprise::Pinball:
+        case ESurprise::TripleFire:
+            return 20000;
+        case ESurprise::Banana:
+        case ESurprise::AutoShieldUp:
+        case ESurprise::ReloadWeapons:
+            return 15000;
+        case ESurprise::BlockedMotor:
+            return 5000;
+        case ESurprise::TouchAndDestroy:
+            return 8000;
+        case ESurprise::Invisible:
+            return 16000;
+        case ESurprise::TimeWarp:
+            return 12000;
+        default:
+            return 0;
     }
 }
 
@@ -2023,25 +2023,25 @@ std::string_view SurpriseEnglishText(const ESurprise Type)
 {
     switch (Type)
     {
-    case ESurprise::ReverseCommands: return "Reversed Commands !";
-    case ESurprise::Trap: return "Trap !!!";
-    case ESurprise::WeaponJam: return "Weapon Jam !";
-    case ESurprise::Darken: return "No Light !!!";
-    case ESurprise::Extasy: return "XTC !!!";
-    case ESurprise::LowSpeed: return "Thrust loss !!!";
-    case ESurprise::Pinball: return "Pinball Effect !";
-    case ESurprise::Banana: return "No Inertia Control !";
-    case ESurprise::BlockedMotor: return "Blocked Motor !!!";
-    case ESurprise::DestroyAround: return "Destroy Around !!!";
-    case ESurprise::TouchAndDestroy: return "Touch & Destroy !";
-    case ESurprise::AutoShieldUp: return "Auto Shield Up";
-    case ESurprise::Invisible: return "Invisible Drone !";
-    case ESurprise::CircularFire: return "Circular Fire !";
-    case ESurprise::TimeWarp: return "Time Warp !";
-    case ESurprise::ReloadWeapons: return "All Weapons Available !!!";
-    case ESurprise::Invulnerability: return "Invulnerability !";
-    case ESurprise::TripleFire: return "Triple Fire !!!";
-    default: return "";
+        case ESurprise::ReverseCommands: return "Reversed Commands !";
+        case ESurprise::Trap: return "Trap !!!";
+        case ESurprise::WeaponJam: return "Weapon Jam !";
+        case ESurprise::Darken: return "No Light !!!";
+        case ESurprise::Extasy: return "XTC !!!";
+        case ESurprise::LowSpeed: return "Thrust loss !!!";
+        case ESurprise::Pinball: return "Pinball Effect !";
+        case ESurprise::Banana: return "No Inertia Control !";
+        case ESurprise::BlockedMotor: return "Blocked Motor !!!";
+        case ESurprise::DestroyAround: return "Destroy Around !!!";
+        case ESurprise::TouchAndDestroy: return "Touch & Destroy !";
+        case ESurprise::AutoShieldUp: return "Auto Shield Up";
+        case ESurprise::Invisible: return "Invisible Drone !";
+        case ESurprise::CircularFire: return "Circular Fire !";
+        case ESurprise::TimeWarp: return "Time Warp !";
+        case ESurprise::ReloadWeapons: return "All Weapons Available !!!";
+        case ESurprise::Invulnerability: return "Invulnerability !";
+        case ESurprise::TripleFire: return "Triple Fire !!!";
+        default: return "";
     }
 }
 
@@ -2056,23 +2056,23 @@ uint32_t SurpriseIcon(const ESurprise Type)
 {
     switch (Type)
     {
-    case ESurprise::None:
-    case ESurprise::Random:
-    case ESurprise::Nop:
-        return 0;
-    case ESurprise::DestroyAround:
-    case ESurprise::TouchAndDestroy:
-    case ESurprise::AutoShieldUp:
-    case ESurprise::Invisible:
-    case ESurprise::CircularFire:
-    case ESurprise::TimeWarp:
-    case ESurprise::ReloadWeapons:
-    case ESurprise::Invulnerability:
-    case ESurprise::TripleFire:
-        return uint32_t(Type);
-    default:
-        // The maluses take the icon before their own number.
-        return uint32_t(Type) - 1;
+        case ESurprise::None:
+        case ESurprise::Random:
+        case ESurprise::Nop:
+            return 0;
+        case ESurprise::DestroyAround:
+        case ESurprise::TouchAndDestroy:
+        case ESurprise::AutoShieldUp:
+        case ESurprise::Invisible:
+        case ESurprise::CircularFire:
+        case ESurprise::TimeWarp:
+        case ESurprise::ReloadWeapons:
+        case ESurprise::Invulnerability:
+        case ESurprise::TripleFire:
+            return uint32_t(Type);
+        default:
+            // The maluses take the icon before their own number.
+            return uint32_t(Type) - 1;
     }
 }
 
@@ -2088,59 +2088,59 @@ void EndSurprise(FSurpriseState& State, const ESurprise Type, FPlayerState& Play
     constexpr float AutoShieldUpStep = 10.f;
     switch (Type)
     {
-    case ESurprise::ReverseCommands:
-        State.bReversed = false;
-        break;
-    case ESurprise::WeaponJam:
-        State.JammedWeapon.reset();
-        break;
-    case ESurprise::AutoShieldUp:
-        Inventory.ShieldUpStep = std::max(Inventory.ShieldUpStep - AutoShieldUpStep, 0.f);
-        break;
-    case ESurprise::Extasy:
-    case ESurprise::LowSpeed:
-        Class.SpeedMax = State.SpeedMax;
-        break;
-    case ESurprise::Pinball:
-        Class.Elasticity = State.Elasticity;
-        break;
-    case ESurprise::Banana:
-        Class.Friction = State.Friction;
-        break;
-    case ESurprise::BlockedMotor:
-        State.bBlockedMotor = false;
-        break;
-    case ESurprise::Invisible:
-        // The drone is back on its body.
-        Player.Position = Player.PreviousPosition = State.Body;
-        Player.Center = CollisionFromWorld(State.Body);
-        Player.bInvisible = false;
-        break;
-    case ESurprise::CircularFire:
-        State.bCircularFire = false;
-        break;
-    case ESurprise::ReloadWeapons:
-        for (size_t Index = 0; Index < Inventory.Ammo.size() && Index < State.SavedAmmo.size(); ++Index)
-        {
-            Inventory.Ammo[Index].Count = State.SavedAmmo[Index];
-        }
+        case ESurprise::ReverseCommands:
+            State.bReversed = false;
+            break;
+        case ESurprise::WeaponJam:
+            State.JammedWeapon.reset();
+            break;
+        case ESurprise::AutoShieldUp:
+            Inventory.ShieldUpStep = std::max(Inventory.ShieldUpStep - AutoShieldUpStep, 0.f);
+            break;
+        case ESurprise::Extasy:
+        case ESurprise::LowSpeed:
+            Class.SpeedMax = State.SpeedMax;
+            break;
+        case ESurprise::Pinball:
+            Class.Elasticity = State.Elasticity;
+            break;
+        case ESurprise::Banana:
+            Class.Friction = State.Friction;
+            break;
+        case ESurprise::BlockedMotor:
+            State.bBlockedMotor = false;
+            break;
+        case ESurprise::Invisible:
+            // The drone is back on its body.
+            Player.Position = Player.PreviousPosition = State.Body;
+            Player.Center = CollisionFromWorld(State.Body);
+            Player.bInvisible = false;
+            break;
+        case ESurprise::CircularFire:
+            State.bCircularFire = false;
+            break;
+        case ESurprise::ReloadWeapons:
+            for (size_t Index = 0; Index < Inventory.Ammo.size() && Index < State.SavedAmmo.size(); ++Index)
+            {
+                Inventory.Ammo[Index].Count = State.SavedAmmo[Index];
+            }
 
-        State.SavedAmmo.clear();
-        break;
-    case ESurprise::Invulnerability:
-        State.bInvulnerable = false;
-        break;
-    case ESurprise::TripleFire:
-        State.bTripleFire = false;
-        break;
-    case ESurprise::TouchAndDestroy:
-        Player.bTouchAndDestroy = false;
-        break;
-    case ESurprise::TimeWarp:
-        State.WarpDivisor = 0;
-        break;
-    default:
-        break;
+            State.SavedAmmo.clear();
+            break;
+        case ESurprise::Invulnerability:
+            State.bInvulnerable = false;
+            break;
+        case ESurprise::TripleFire:
+            State.bTripleFire = false;
+            break;
+        case ESurprise::TouchAndDestroy:
+            Player.bTouchAndDestroy = false;
+            break;
+        case ESurprise::TimeWarp:
+            State.WarpDivisor = 0;
+            break;
+        default:
+            break;
     }
 
     State.Active = ESurprise::None;
@@ -4260,23 +4260,23 @@ void StartSurprise(FCombat& Combat, const FLevel& Level, std::vector<FObjectBody
     };
     switch (Type)
     {
-    case ESurprise::ReverseCommands:
-        State.bReversed = true;
-        break;
-    case ESurprise::Trap:
-    {
-        // CreateObjectAtByName finds Explosion but no "Shock Wave" class, so only the explosion appears.
-        constexpr float TrapScale = 0.75f;
-        constexpr int ShakeRange = 0x10;
-        SpawnEffect(Combat, "explosion", Player.Position, 0.f);
-        Inventory.Energy = float(double(Inventory.Energy) * double(TrapScale));
-        Inventory.Shield = float(double(Inventory.Shield) * double(TrapScale));
-        State.ShakeX = Combat.Random.Range(-ShakeRange, ShakeRange);
-        State.ShakeY = Combat.Random.Range(-ShakeRange, ShakeRange);
-        constexpr int32_t TrapFlash = 100;
-        constexpr int32_t SurpriseFlashLimit = 150;
-        PushGamma(State.Gamma, TrapFlash, SurpriseFlashLimit);
-        break;
+        case ESurprise::ReverseCommands:
+            State.bReversed = true;
+            break;
+        case ESurprise::Trap:
+        {
+            // CreateObjectAtByName finds Explosion but no "Shock Wave" class, so only the explosion appears.
+            constexpr float TrapScale = 0.75f;
+            constexpr int ShakeRange = 0x10;
+            SpawnEffect(Combat, "explosion", Player.Position, 0.f);
+            Inventory.Energy = float(double(Inventory.Energy) * double(TrapScale));
+            Inventory.Shield = float(double(Inventory.Shield) * double(TrapScale));
+            State.ShakeX = Combat.Random.Range(-ShakeRange, ShakeRange);
+            State.ShakeY = Combat.Random.Range(-ShakeRange, ShakeRange);
+            constexpr int32_t TrapFlash = 100;
+            constexpr int32_t SurpriseFlashLimit = 150;
+            PushGamma(State.Gamma, TrapFlash, SurpriseFlashLimit);
+            break;
     }
     case ESurprise::WeaponJam:
         State.JammedWeapon = Inventory.Arms.Weapon.Weapon;
@@ -6768,20 +6768,20 @@ void StepOrbiters(FCombat& Combat, const FLevel& Level, const std::span<FObjectB
         bool bHolds = false;
         switch (Class.Event)
         {
-        case EFxEvent::Invulnerability:
-            bHolds = HostBody ? HostBody->bInvulnerable : Surprises.bInvulnerable;
-            break;
-        case EFxEvent::TouchAndDestroy:
-            bHolds = !HostBody && Player.State.bTouchAndDestroy;
-            break;
-        case EFxEvent::Banana:
-            bHolds = !HostBody && Surprises.Active == ESurprise::Banana;
-            break;
-        case EFxEvent::Always:
-            bHolds = true;
-            break;
-        default:
-            break;
+            case EFxEvent::Invulnerability:
+                bHolds = HostBody ? HostBody->bInvulnerable : Surprises.bInvulnerable;
+                break;
+            case EFxEvent::TouchAndDestroy:
+                bHolds = !HostBody && Player.State.bTouchAndDestroy;
+                break;
+            case EFxEvent::Banana:
+                bHolds = !HostBody && Surprises.Active == ESurprise::Banana;
+                break;
+            case EFxEvent::Always:
+                bHolds = true;
+                break;
+            default:
+                break;
         }
 
         if (!bHolds)

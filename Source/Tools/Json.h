@@ -178,30 +178,30 @@ private:
         {
             switch (Character)
             {
-            case '"':
-                Text += "\\\"";
-                break;
-            case '\\':
-                Text += "\\\\";
-                break;
-            case '\n':
-                Text += "\\n";
-                break;
-            case '\r':
-                Text += "\\r";
-                break;
-            case '\t':
-                Text += "\\t";
-                break;
-            default:
-                if (uint8_t(Character) < ControlLimit)
-                {
-                    Text += std::format("\\u{:04x}", uint8_t(Character));
-                }
-                else
-                {
-                    Text += Character;
-                }
+                case '"':
+                    Text += "\\\"";
+                    break;
+                case '\\':
+                    Text += "\\\\";
+                    break;
+                case '\n':
+                    Text += "\\n";
+                    break;
+                case '\r':
+                    Text += "\\r";
+                    break;
+                case '\t':
+                    Text += "\\t";
+                    break;
+                default:
+                    if (uint8_t(Character) < ControlLimit)
+                    {
+                        Text += std::format("\\u{:04x}", uint8_t(Character));
+                    }
+                    else
+                    {
+                        Text += Character;
+                    }
             }
         }
 

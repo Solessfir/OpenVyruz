@@ -189,44 +189,44 @@ void FCoopLink::Poll()
     {
         switch (Event.Kind)
         {
-        case Net::EEventKind::Connected:
-            if (!bHost)
-            {
-                Net::FWriter Writer;
-                Writer.Put(EMessage::Hello);
-                Writer.Put(CoopProtocolVersion);
-                Writer.PutString(LocalName);
-                Endpoint.Send(Event.Peer, Writer.Data(), Net::EChannel::Reliable);
-                Endpoint.Flush();
-            }
-            else
-            {
-                UnwelcomedPeers.emplace_back(Event.Peer, Now);
-            }
+            case Net::EEventKind::Connected:
+                if (!bHost)
+                {
+                    Net::FWriter Writer;
+                    Writer.Put(EMessage::Hello);
+                    Writer.Put(CoopProtocolVersion);
+                    Writer.PutString(LocalName);
+                    Endpoint.Send(Event.Peer, Writer.Data(), Net::EChannel::Reliable);
+                    Endpoint.Flush();
+                }
+                else
+                {
+                    UnwelcomedPeers.emplace_back(Event.Peer, Now);
+                }
 
-            break;
-        case Net::EEventKind::Disconnected:
-            std::erase_if(UnwelcomedPeers, [&](const auto& Entry) { return Entry.first == Event.Peer; });
-            if (!bHost)
-            {
-                bLost = true;
-                std::printf("Co-op: the host is gone\n");
-            }
-            else if (const std::optional<uint8_t> Slot = SlotOf(Event.Peer))
-            {
-                std::erase_if(PeerSlots, [&](const auto& Entry) { return Entry.first == Event.Peer; });
-                std::erase_if(Members, [&](const FCoopMember& Member) { return Member.Slot == *Slot; });
-                Ships[*Slot].reset();
-                Left.push_back(*Slot);
-                BroadcastMembers();
-                Endpoint.Flush();
-                std::printf("Co-op: player %u left\n", unsigned(*Slot));
-            }
+                break;
+            case Net::EEventKind::Disconnected:
+                std::erase_if(UnwelcomedPeers, [&](const auto& Entry) { return Entry.first == Event.Peer; });
+                if (!bHost)
+                {
+                    bLost = true;
+                    std::printf("Co-op: the host is gone\n");
+                }
+                else if (const std::optional<uint8_t> Slot = SlotOf(Event.Peer))
+                {
+                    std::erase_if(PeerSlots, [&](const auto& Entry) { return Entry.first == Event.Peer; });
+                    std::erase_if(Members, [&](const FCoopMember& Member) { return Member.Slot == *Slot; });
+                    Ships[*Slot].reset();
+                    Left.push_back(*Slot);
+                    BroadcastMembers();
+                    Endpoint.Flush();
+                    std::printf("Co-op: player %u left\n", unsigned(*Slot));
+                }
 
-            break;
-        case Net::EEventKind::Received:
-            Receive(Event.Peer, Event.Bytes);
-            break;
+                break;
+            case Net::EEventKind::Received:
+                Receive(Event.Peer, Event.Bytes);
+                break;
         }
     }
 
@@ -251,71 +251,71 @@ void FCoopLink::Receive(const uint32_t Peer, const std::span<const uint8_t> Byte
     const EMessage Kind = Reader.Get<EMessage>();
     switch (Kind)
     {
-    case EMessage::Hello:
-    {
-        // A client of another version, whose Hello may go on differently, or one past the last slot is told why it cannot join.
-        const auto Refuse = [&](const ERefusal Reason)
+        case EMessage::Hello:
         {
+            // A client of another version, whose Hello may go on differently, or one past the last slot is told why it cannot join.
+            const auto Refuse = [&](const ERefusal Reason)
+            {
+                std::erase_if(UnwelcomedPeers, [&](const auto& Entry) { return Entry.first == Peer; });
+                Net::FWriter Packet;
+                Packet.Put(EMessage::Refused);
+                Packet.Put(Reason);
+                Endpoint.Send(Peer, Packet.Data(), Net::EChannel::Reliable);
+                Endpoint.Disconnect(Peer);
+                Endpoint.Flush();
+            };
+            const uint32_t Version = Reader.Get<uint32_t>();
+            if (!bHost || !Reader.IsGood() || SlotOf(Peer))
+            {
+                return;
+            }
+
+            if (Version != CoopProtocolVersion)
+            {
+                Refuse(ERefusal::OtherVersion);
+                return;
+            }
+
+            const std::string Name = Reader.GetString();
+            if (!Reader.IsGood() || !Reader.AtEnd())
+            {
+                return;
+            }
+
+            uint8_t Slot = HostSlot + 1;
+            while (std::ranges::contains(Members, Slot, &FCoopMember::Slot))
+            {
+                ++Slot;
+            }
+
+            if (Slot > Net::MaxPeers)
+            {
+                Refuse(ERefusal::Full);
+                return;
+            }
+
             std::erase_if(UnwelcomedPeers, [&](const auto& Entry) { return Entry.first == Peer; });
-            Net::FWriter Packet;
-            Packet.Put(EMessage::Refused);
-            Packet.Put(Reason);
-            Endpoint.Send(Peer, Packet.Data(), Net::EChannel::Reliable);
-            Endpoint.Disconnect(Peer);
+            PeerSlots.emplace_back(Peer, Slot);
+            Members.push_back({ .Slot = Slot, .Name = Name });
+            Joined.push_back(Slot);
+            std::printf("Co-op: %s joined as player %u\n", Name.c_str(), unsigned(Slot));
+            std::fflush(stdout);
+            Net::FWriter Welcome;
+            Welcome.Put(EMessage::Welcome);
+            Welcome.Put(Slot);
+            Endpoint.Send(Peer, Welcome.Data(), Net::EChannel::Reliable);
+            // Everyone learns who is in, and the newcomer the level and what the host made in it so far.
+            BroadcastMembers();
+            if (!CurrentLevel.empty())
+            {
+                Net::FWriter Level;
+                PutLevel(Level, LevelSerial, CurrentLevel, LevelSession);
+                Endpoint.Send(Peer, Level.Data(), Net::EChannel::Reliable);
+                SendCreatedTo(Peer, AllCreated);
+            }
+
             Endpoint.Flush();
-        };
-        const uint32_t Version = Reader.Get<uint32_t>();
-        if (!bHost || !Reader.IsGood() || SlotOf(Peer))
-        {
-            return;
-        }
-
-        if (Version != CoopProtocolVersion)
-        {
-            Refuse(ERefusal::OtherVersion);
-            return;
-        }
-
-        const std::string Name = Reader.GetString();
-        if (!Reader.IsGood() || !Reader.AtEnd())
-        {
-            return;
-        }
-
-        uint8_t Slot = HostSlot + 1;
-        while (std::ranges::contains(Members, Slot, &FCoopMember::Slot))
-        {
-            ++Slot;
-        }
-
-        if (Slot > Net::MaxPeers)
-        {
-            Refuse(ERefusal::Full);
-            return;
-        }
-
-        std::erase_if(UnwelcomedPeers, [&](const auto& Entry) { return Entry.first == Peer; });
-        PeerSlots.emplace_back(Peer, Slot);
-        Members.push_back({ .Slot = Slot, .Name = Name });
-        Joined.push_back(Slot);
-        std::printf("Co-op: %s joined as player %u\n", Name.c_str(), unsigned(Slot));
-        std::fflush(stdout);
-        Net::FWriter Welcome;
-        Welcome.Put(EMessage::Welcome);
-        Welcome.Put(Slot);
-        Endpoint.Send(Peer, Welcome.Data(), Net::EChannel::Reliable);
-        // Everyone learns who is in, and the newcomer the level and what the host made in it so far.
-        BroadcastMembers();
-        if (!CurrentLevel.empty())
-        {
-            Net::FWriter Level;
-            PutLevel(Level, LevelSerial, CurrentLevel, LevelSession);
-            Endpoint.Send(Peer, Level.Data(), Net::EChannel::Reliable);
-            SendCreatedTo(Peer, AllCreated);
-        }
-
-        Endpoint.Flush();
-        break;
+            break;
     }
     case EMessage::Welcome:
     {

@@ -348,17 +348,17 @@ std::expected<FTerrainCollision, std::string> BuildTerrainCollision(const FLevel
         size_t Other = NoShape;
         switch (It->Marker)
         {
-        case MarkerUpperRight: Other = Find(X + 1, Y, MarkerUpperLeft); break;
-        case MarkerLowerRight:
-            Other = Find(X, Y + 1, MarkerUpperRight);
-            if (Other == NoShape)
-            {
-                Other = Find(X + 1, Y, MarkerLowerLeft);
-            }
+            case MarkerUpperRight: Other = Find(X + 1, Y, MarkerUpperLeft); break;
+            case MarkerLowerRight:
+                Other = Find(X, Y + 1, MarkerUpperRight);
+                if (Other == NoShape)
+                {
+                    Other = Find(X + 1, Y, MarkerLowerLeft);
+                }
 
-            break;
-        case MarkerLowerLeft: Other = Find(X, Y + 1, MarkerUpperLeft); break;
-        case MarkerUpperLeft: Other = Find(X, Y - 1, MarkerLowerLeft); break;
+                break;
+            case MarkerLowerLeft: Other = Find(X, Y + 1, MarkerUpperLeft); break;
+            case MarkerUpperLeft: Other = Find(X, Y - 1, MarkerLowerLeft); break;
         }
 
         if (Other == NoShape)

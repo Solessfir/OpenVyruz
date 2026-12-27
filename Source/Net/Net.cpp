@@ -157,16 +157,16 @@ std::vector<FEvent> FEndpoint::Poll()
     {
         switch (Event.type)
         {
-        case ENET_EVENT_TYPE_CONNECT:
-            Events.push_back({ .Kind = EEventKind::Connected, .Peer = State->IdOf(Event.peer) });
-            break;
-        case ENET_EVENT_TYPE_DISCONNECT:
-        {
-            const uint32_t Id = State->IdOf(Event.peer);
-            std::erase(State->Peers, Event.peer);
-            Event.peer->data = nullptr;
-            Events.push_back({ .Kind = EEventKind::Disconnected, .Peer = Id });
-            break;
+            case ENET_EVENT_TYPE_CONNECT:
+                Events.push_back({ .Kind = EEventKind::Connected, .Peer = State->IdOf(Event.peer) });
+                break;
+            case ENET_EVENT_TYPE_DISCONNECT:
+            {
+                const uint32_t Id = State->IdOf(Event.peer);
+                std::erase(State->Peers, Event.peer);
+                Event.peer->data = nullptr;
+                Events.push_back({ .Kind = EEventKind::Disconnected, .Peer = Id });
+                break;
         }
         case ENET_EVENT_TYPE_RECEIVE:
         {

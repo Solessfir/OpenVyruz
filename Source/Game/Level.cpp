@@ -123,27 +123,27 @@ std::optional<size_t> TerrainSlot(const ETerrain Type)
 {
     switch (Type)
     {
-    case ETerrain::Corner:
-    case ETerrain::Ground:
-    case ETerrain::HalfGround:
-    case ETerrain::HorizontalWall:
-    case ETerrain::Water:
-        return 0;
-    case ETerrain::HalfRoof:
-    case ETerrain::Roof:
-        return 1;
-    case ETerrain::Bridge:
-    case ETerrain::RoofPlus:
-        return 2;
-    case ETerrain::GroundLeftWall:
-    case ETerrain::GroundRightWall:
-    case ETerrain::LeftWall:
-    case ETerrain::Obstacle:
-    case ETerrain::RightWall:
-    case ETerrain::WallCorner:
-        return 3;
-    default:
-        return std::nullopt;
+        case ETerrain::Corner:
+        case ETerrain::Ground:
+        case ETerrain::HalfGround:
+        case ETerrain::HorizontalWall:
+        case ETerrain::Water:
+            return 0;
+        case ETerrain::HalfRoof:
+        case ETerrain::Roof:
+            return 1;
+        case ETerrain::Bridge:
+        case ETerrain::RoofPlus:
+            return 2;
+        case ETerrain::GroundLeftWall:
+        case ETerrain::GroundRightWall:
+        case ETerrain::LeftWall:
+        case ETerrain::Obstacle:
+        case ETerrain::RightWall:
+        case ETerrain::WallCorner:
+            return 3;
+        default:
+            return std::nullopt;
     }
 }
 
