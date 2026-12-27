@@ -459,6 +459,11 @@ FResult<std::vector<Gaf::FFrame>> BitmapsFromSheets(const std::span<const uint8_
 
             if (Right == 0)
             {
+                if (CellWidth == 0 || CellHeight == 0)
+                {
+                    return std::unexpected("cell dimensions must be non-zero");
+                }
+
                 Left = uint32_t(std::clamp(PivotX, 0, int32_t(CellWidth) - 1));
                 Top = uint32_t(std::clamp(PivotY, 0, int32_t(CellHeight) - 1));
                 Right = Left + 1;
@@ -1061,7 +1066,15 @@ FPackResult PackArchive(const fs::path& Extracted, const FJsonValue& Archive, co
         std::vector<FMadeFile> Made;
         for (const FJsonValue& File : Entry == Archive["Entries"].Elements.end() ? std::vector<FJsonValue>{} : (*Entry)["Files"].Elements)
         {
-            const fs::path Path = Extracted / PathFromUtf8(File["Path"].AsString());
+            const fs::path Relative = PathFromUtf8(File["Path"].AsString()).lexically_normal();
+            if (Relative.empty() || Relative.is_absolute() || *Relative.begin() == "..")
+            {
+                std::printf("FAIL invalid file path in Manifest.json: %.*s\n", int(File["Path"].AsString().size()), File["Path"].AsString().data());
+                ++Result.Failed;
+                continue;
+            }
+
+            const fs::path Path = Extracted / Relative;
             std::optional<FBytes> Bytes = ReadFile(Path);
             const bool bChanged = !Bytes || std::format("{:016x}", HashBytes(*Bytes)) != File["Hash"].AsString();
             bEdited = bEdited || bChanged;
@@ -1137,9 +1150,17 @@ FPackResult PackArchive(const fs::path& Extracted, const FJsonValue& Archive, co
         ++Result.Rebuilt;
     }
 
+    const fs::path ArchiveFile = PathFromUtf8(Archive["File"].AsString());
+    if (ArchiveFile.empty() || ArchiveFile.is_absolute() || ArchiveFile.filename() != ArchiveFile || ArchiveFile == "." || ArchiveFile == "..")
+    {
+        std::printf("FAIL invalid archive filename in Manifest.json\n");
+        ++Result.Failed;
+        return Result;
+    }
+
     std::error_code Error;
     fs::create_directories(Output, Error);
-    const fs::path Target = Output / PathFromUtf8(Archive["File"].AsString());
+    const fs::path Target = Output / ArchiveFile;
     if (Result.Failed == 0 && !WriteResourceArchive(Target, Files))
     {
         std::printf("FAIL cannot write %s\n", Target.string().c_str());

@@ -1086,7 +1086,7 @@ std::expected<FObjectSprites, std::string> CreateObjectSprites(FResourceArchive&
     const size_t ThreadCount = std::min(UniquePaths.size(), std::max<size_t>(1, std::thread::hardware_concurrency()));
     if (ThreadCount > 1)
     {
-        std::vector<std::thread> Threads;
+        std::vector<std::jthread> Threads;
         Threads.reserve(ThreadCount - 1);
         for (size_t Index = 1; Index < ThreadCount; ++Index)
         {
@@ -1094,10 +1094,6 @@ std::expected<FObjectSprites, std::string> CreateObjectSprites(FResourceArchive&
         }
 
         Worker();
-        for (std::thread& Thread : Threads)
-        {
-            Thread.join();
-        }
     }
     else
     {
@@ -1594,9 +1590,11 @@ void ShowNetworkFailure(GLFWwindow* const Window, FRenderer& Renderer, const FPa
 
 uint32_t DisplayFramePeriod()
 {
-    const GLFWvidmode* const DisplayMode = glfwGetVideoMode(glfwGetPrimaryMonitor());
-    const uint32_t RefreshMillihertz = DisplayMode && DisplayMode->refreshRate > 0 ? uint32_t(DisplayMode->refreshRate) * MillihertzPerHertz : 0;
-    return FramePeriodMilliseconds(RefreshMillihertz);
+    GLFWmonitor* const Monitor = glfwGetPrimaryMonitor();
+    const GLFWvidmode* const DisplayMode = Monitor ? glfwGetVideoMode(Monitor) : nullptr;
+    constexpr uint32_t FallbackRefreshHz = 60;
+    const uint32_t RefreshHz = DisplayMode && DisplayMode->refreshRate > 0 ? uint32_t(DisplayMode->refreshRate) : FallbackRefreshHz;
+    return std::max(1u, FramePeriodMilliseconds(RefreshHz * MillihertzPerHertz));
 }
 
 // The window's letterbox scale and the screen's top left in it.
@@ -3396,7 +3394,7 @@ void RunNameListMenu(GLFWwindow* const Window, FRenderer& Renderer, const FMenuA
             std::filesystem::remove_all(Settings.Folder.parent_path() / Names[*Item], Error);
             Names.erase(Names.begin() + std::ptrdiff_t(*Item));
             Menu.Items.erase(Menu.Items.begin() + std::ptrdiff_t(*Item));
-            Menu.Items.insert(Menu.Items.begin() + std::ptrdiff_t(Names.size()), FMenuItem{});
+            Menu.Items.insert(Menu.Items.begin() + std::ptrdiff_t(std::min(Names.size(), MaxNames)), FMenuItem{});
             Menu.DefaultItem = Menu.Items.size() - 1;
         }
     }
@@ -6290,10 +6288,12 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
         const int OriginX = int(std::floor(CameraX));
         const int OriginY = int(std::floor(CameraY));
         Renderer.SetViewShift(float(OriginX - CameraX), float(OriginY - CameraY));
-        const uint32_t FirstX = uint32_t(OriginX) / BlockWidth;
-        const uint32_t FirstY = uint32_t(OriginY) / BlockHeight;
-        const uint32_t EndX = std::min(Level->GridWidth, (uint32_t(OriginX) + uint32_t(ScreenWidth) - 1) / BlockWidth + 1);
-        const uint32_t EndY = std::min(Level->GridHeight, (uint32_t(OriginY) + uint32_t(ScreenHeight) - 1) / BlockHeight + 1);
+        const uint32_t ClampedOriginX = uint32_t(std::max(0, OriginX));
+        const uint32_t ClampedOriginY = uint32_t(std::max(0, OriginY));
+        const uint32_t FirstX = ClampedOriginX / BlockWidth;
+        const uint32_t FirstY = ClampedOriginY / BlockHeight;
+        const uint32_t EndX = std::min(Level->GridWidth, (ClampedOriginX + uint32_t(ScreenWidth) - 1) / BlockWidth + 1);
+        const uint32_t EndY = std::min(Level->GridHeight, (ClampedOriginY + uint32_t(ScreenHeight) - 1) / BlockHeight + 1);
         // Runtime FX join the placed objects in the original depth order.
         std::vector<FObjectSprite> Sprites = Objects->Sprites;
         if (Combat)
@@ -7503,7 +7503,7 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
     std::expected<FMenuArt, std::string> MenuArt = std::unexpected(std::string("unloaded"));
     FAudio Audio(Archive);
     bool bAudioOpened = false;
-    std::thread StartupThread([&]
+    std::jthread StartupThread([&]
     {
         if (FResourceArchive BgArchive; BgArchive.Open(*DataPath))
         {
@@ -7743,7 +7743,7 @@ Tools (each comes first, runs on its own and exits; anything else on the line is
         {
             Path = End->NextLevel;
         }
-        else if (End->Kind == ELevelEnd::Restart)
+        else if (End->Kind == ELevelEnd::Restart && Session)
         {
             // SessionLoad mode 2 loads the default session.
             Path = Session->LevelPath;
