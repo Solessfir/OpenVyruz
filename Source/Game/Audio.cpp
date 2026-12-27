@@ -635,3 +635,19 @@ void FAudio::PlayShieldAlarm()
     constexpr uint32_t ItemChannel = 3;
     PlayOnChannel(Load("shield-alarm.wav"), ItemChannel, false, false);
 }
+
+void FAudio::PlayReviveStart()
+{
+    Mixer.Play(Load("start-engine.wav"), false, MenuPriority, Sound::FMixer::AllChannels, std::nullopt, 0);
+}
+
+void FAudio::PlayReviveAbort()
+{
+    Mixer.Play(Load("fade.wav"), false, MenuPriority, Sound::FMixer::AllChannels, std::nullopt, 0);
+}
+
+void FAudio::PlayReviveComplete()
+{
+    constexpr uint32_t ItemChannel = 3;
+    PlayOnChannel(Load("pickup-heavy.wav"), ItemChannel, false, true);
+}

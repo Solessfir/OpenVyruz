@@ -187,6 +187,10 @@ public:
     void PlayMoney();
     // ShieldAlarmUpdate (0043e370): shield-alarm.wav on channel 3.
     void PlayShieldAlarm();
+    // Co-op revive cues: start-engine.wav when reviving starts, fade.wav if interrupted, pickup-heavy.wav when revived.
+    void PlayReviveStart();
+    void PlayReviveAbort();
+    void PlayReviveComplete();
 
     // VoiceQueueUpdate (004132e0): sets the voice channel to the voices volume and starts each queued line once its time comes, through VoicePlay (004133a0), which plays it on channel 5 at priority 0xbf only once the line before has had its duration; a line that comes too early is lost.
     // Entries leave the queue once held long enough.

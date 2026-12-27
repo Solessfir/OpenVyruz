@@ -4401,6 +4401,7 @@ struct FLevelPlayer
     std::optional<int32_t> DownTimer;
     int32_t ReviveTime = 0;
     uint32_t DownFxTimer = 0;
+    bool bLocalHelping = false;
     // The times the player came back where the team last saved: the host's count moves a client's ship there, and the client's own comes back with its ship.
     uint32_t Respawns = 0;
     // The forward input of the last step, which a blocked motor answers with start-engine.wav, and the fire input, which the voices follow.
@@ -6128,6 +6129,15 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                     QueueVoice(EVoice::Help, DownVoiceDelay, DownVoiceDuration, DownVoiceHold);
                 }
             }
+            else if (bWasDown && !Sent.bDown && !Sent.bDead)
+            {
+                if (GameAudio && (Each == &Local || Each->bLocalHelping))
+                {
+                    GameAudio->PlayReviveComplete();
+                }
+
+                Each->bLocalHelping = false;
+            }
         }
 
         // Players the host no longer has have left.
@@ -7112,15 +7122,31 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                             {
                                 Each.ReviveTime = 0;
                                 Each.DownFxTimer = 0;
+                                Each.bLocalHelping = false;
                                 continue;
                             }
 
                             FPlayerState& State = *Each.State;
                             FPlayerInventory& Owned = Each.Inventory;
+                            const bool bWasHelping = Each.ReviveTime > 0;
                             const bool bHelped = std::ranges::any_of(Players, [&](const FLevelPlayer& Other)
                             {
                                 return &Other != &Each && Standing(Other) && std::hypot(Other.State->Position.X - State.Position.X, Other.State->Position.Y - State.Position.Y) <= ReviveRange;
                             });
+                            const bool bLocalNowHelping = &Local != &Each && Standing(Local) && std::hypot(Local.State->Position.X - State.Position.X, Local.State->Position.Y - State.Position.Y) <= ReviveRange;
+                            if (GameAudio)
+                            {
+                                if (!bWasHelping && bHelped && (&Each == &Local || bLocalNowHelping))
+                                {
+                                    GameAudio->PlayReviveStart();
+                                }
+                                else if (bWasHelping && !bHelped && (&Each == &Local || Each.bLocalHelping))
+                                {
+                                    GameAudio->PlayReviveAbort();
+                                }
+                            }
+
+                            Each.bLocalHelping = bLocalNowHelping;
                             Each.ReviveTime = bHelped ? std::min(ReviveMilliseconds, Each.ReviveTime + int32_t(StepMilliseconds)) : 0;
                             Each.DownFxTimer += StepMilliseconds;
                             if (Combat && Each.Object && Each.DownFxTimer >= DownFxIntervalMilliseconds)
@@ -7171,8 +7197,14 @@ std::expected<FLevelEnd, std::string> RunLevel(GLFWwindow* const Window, FRender
                                 ++Each.Respawns;
                             }
 
+                            if (bRevived && GameAudio && (bLocal || Each.bLocalHelping))
+                            {
+                                GameAudio->PlayReviveComplete();
+                            }
+
                             Each.DownTimer.reset();
                             Each.ReviveTime = 0;
+                            Each.bLocalHelping = false;
                             State.bDying = false;
                             Owned.Energy = Owned.EnergyMax * (bRevived ? ReviveEnergyShare : RespawnEnergyShare);
                             SayToPlayers(Each, Format("Back in the fight !"), Format("%s is back !", NameOf(Each)), BackColor);
