@@ -4,7 +4,7 @@ struct PushConstants
     float4 Rect;   // x, y, width, height in screen pixels
     float4 UvRect; // u0, v0, u1, v1
     float2 ScreenSize;
-    float2 Padding;
+    float2 TextureSize;
     float4 Diffuse;
     float4 Specular;
     float4 Rotation; // cos, sin, pivot x, pivot y: DrawAnimationFrame turns the frame about the object's position
@@ -36,10 +36,7 @@ VertexOutput vertexMain(uint VertexIndex : SV_VertexID)
 // Nearest filtering at a non-integer scale gives texels uneven widths that crawl as the view scrolls; this keeps them even and smooths turned sprites.
 float2 PixelArtUv(float2 Uv)
 {
-    float Width;
-    float Height;
-    SpriteTexture.GetDimensions(Width, Height);
-    const float2 Size = float2(Width, Height);
+    const float2 Size = Push.TextureSize;
     const float2 Texel = Uv * Size;
     const float2 Seam = floor(Texel + 0.5);
     const float2 Footprint = max(fwidth(Texel), 1e-5);
@@ -50,7 +47,7 @@ float2 PixelArtUv(float2 Uv)
 float4 fragmentMain(VertexOutput Input) : SV_Target
 {
     // Color-keyed pixels are uploaded as zero, so dividing by the alpha takes their share out of a blend with an opaque neighbour, and the cut stays on the texel seam.
-    const float4 Color = SpriteTexture.Sample(PixelArtUv(Input.Uv));
+    const float4 Color = SpriteTexture.SampleLevel(PixelArtUv(Input.Uv), 0.0);
     if (Color.a < 0.5)
     {
         discard;

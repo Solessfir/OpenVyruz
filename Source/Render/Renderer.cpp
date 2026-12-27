@@ -7,6 +7,12 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <numbers>
+#ifdef _WIN32
+#include <process.h>
+#else
+#include <unistd.h>
+#endif
 
 namespace
 {
@@ -33,7 +39,7 @@ struct FSpritePush
     float Rect[4] = {};
     float UvRect[4] = {};
     float ScreenSize[2] = {};
-    float Padding[2] = {};
+    float TextureSize[2] = {};
     // D3D's default texture stage modulates by the diffuse colour; a specular colour is added when present.
     float Diffuse[4] = {};
     float Specular[4] = {};
@@ -151,7 +157,12 @@ void FRenderer::LoadPipelineCache()
     };
     if (vkCreatePipelineCache(Device, &CacheInfo, nullptr, &PipelineCache) != VK_SUCCESS)
     {
-        PipelineCache = VK_NULL_HANDLE;
+        // Retry with an empty cache so a corrupt cache file is replaced on the next save.
+        const VkPipelineCacheCreateInfo EmptyInfo{ .sType = VK_STRUCTURE_TYPE_PIPELINE_CACHE_CREATE_INFO };
+        if (vkCreatePipelineCache(Device, &EmptyInfo, nullptr, &PipelineCache) != VK_SUCCESS)
+        {
+            PipelineCache = VK_NULL_HANDLE;
+        }
     }
 }
 
@@ -174,11 +185,26 @@ void FRenderer::SavePipelineCache()
                 std::error_code Error;
                 std::filesystem::create_directories(Path.parent_path(), Error);
                 std::filesystem::path Temp = Path;
-                Temp += ".tmp";
+#ifdef _WIN32
+                Temp += "." + std::to_string(_getpid()) + ".tmp";
+#else
+                Temp += "." + std::to_string(getpid()) + ".tmp";
+#endif
+                bool bWritten = false;
                 if (std::ofstream File(Temp, std::ios::binary); File.write(reinterpret_cast<const char*>(Data.data()), std::streamsize(Size)))
                 {
-                    File.close();
+                    File.flush();
+                    bWritten = File.good();
+                }
+
+                if (bWritten)
+                {
                     std::filesystem::rename(Temp, Path, Error);
+                }
+
+                if (!bWritten || Error)
+                {
+                    std::filesystem::remove(Temp, Error);
                 }
             }
         }
@@ -228,13 +254,34 @@ void FRenderer::CreateDevice()
     std::vector<VkPhysicalDevice> Devices(DeviceCount);
     vkEnumeratePhysicalDevices(Instance, &DeviceCount, Devices.data());
 
-    // Prefer a discrete GPU, otherwise take the first device that can present with Vulkan 1.3.
+    // Prefer a discrete GPU, otherwise take the first device that can present with Vulkan 1.3 and our required features/extensions.
     int BestScore = -1;
     for (const VkPhysicalDevice Candidate : Devices)
     {
         VkPhysicalDeviceProperties Properties;
         vkGetPhysicalDeviceProperties(Candidate, &Properties);
         if (Properties.apiVersion < VK_API_VERSION_1_3)
+        {
+            continue;
+        }
+
+        VkPhysicalDeviceVulkan13Features Supported13{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES };
+        VkPhysicalDeviceFeatures2 Supported{ .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &Supported13 };
+        vkGetPhysicalDeviceFeatures2(Candidate, &Supported);
+        if (!Supported13.synchronization2 || !Supported13.dynamicRendering)
+        {
+            continue;
+        }
+
+        uint32_t ExtensionCount = 0;
+        vkEnumerateDeviceExtensionProperties(Candidate, nullptr, &ExtensionCount, nullptr);
+        std::vector<VkExtensionProperties> DeviceExtensions(ExtensionCount);
+        vkEnumerateDeviceExtensionProperties(Candidate, nullptr, &ExtensionCount, DeviceExtensions.data());
+        const bool bHasSwapchain = std::ranges::any_of(DeviceExtensions, [](const VkExtensionProperties& Ext)
+        {
+            return std::strcmp(Ext.extensionName, VK_KHR_SWAPCHAIN_EXTENSION_NAME) == 0;
+        });
+        if (!bHasSwapchain)
         {
             continue;
         }
@@ -258,17 +305,22 @@ void FRenderer::CreateDevice()
                 BestScore = Score;
                 PhysicalDevice = Candidate;
                 QueueFamily = Family;
+                CachedDeviceName = Properties.deviceName;
             }
+
             break;
         }
     }
+
     if (PhysicalDevice == VK_NULL_HANDLE)
     {
         std::fprintf(stderr, "No Vulkan 1.3 device with graphics and present support\n");
         std::exit(1);
     }
 
-    const float Priority = 1.0f;
+    vkGetPhysicalDeviceMemoryProperties(PhysicalDevice, &MemoryProperties);
+
+    const float Priority = 1.f;
     const VkDeviceQueueCreateInfo QueueInfo{
         .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
         .queueFamilyIndex = QueueFamily,
@@ -498,6 +550,11 @@ bool FRenderer::CreateSwapchain()
 
     uint32_t FormatCount = 0;
     vkGetPhysicalDeviceSurfaceFormatsKHR(PhysicalDevice, Surface, &FormatCount, nullptr);
+    if (FormatCount == 0)
+    {
+        return false;
+    }
+
     std::vector<VkSurfaceFormatKHR> Formats(FormatCount);
     vkGetPhysicalDeviceSurfaceFormatsKHR(PhysicalDevice, Surface, &FormatCount, Formats.data());
     // UNORM, not SRGB: the original wrote 16-bit colors straight to the framebuffer with no gamma conversion.
@@ -512,11 +569,29 @@ bool FRenderer::CreateSwapchain()
 
     // Wayland reports 0xFFFFFFFF here and lets the client pick the size.
     VkExtent2D Extent = Caps.currentExtent;
-    bCanCapture = (Caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) != 0;
+    const bool bFourByteFormat = Format.format == VK_FORMAT_B8G8R8A8_UNORM || Format.format == VK_FORMAT_B8G8R8A8_SRGB
+        || Format.format == VK_FORMAT_R8G8B8A8_UNORM || Format.format == VK_FORMAT_R8G8B8A8_SRGB;
+    bCanCapture = bFourByteFormat && (Caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT) != 0;
     if (Extent.width == UINT32_MAX)
     {
         Extent.width = std::clamp(static_cast<uint32_t>(Width), Caps.minImageExtent.width, Caps.maxImageExtent.width);
         Extent.height = std::clamp(static_cast<uint32_t>(Height), Caps.minImageExtent.height, Caps.maxImageExtent.height);
+    }
+
+    if (Extent.width == 0 || Extent.height == 0)
+    {
+        return false;
+    }
+
+    VkCompositeAlphaFlagBitsKHR CompositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
+    for (const VkCompositeAlphaFlagBitsKHR Candidate : { VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR, VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR,
+             VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR, VK_COMPOSITE_ALPHA_POST_MULTIPLIED_BIT_KHR })
+    {
+        if ((Caps.supportedCompositeAlpha & Candidate) != 0)
+        {
+            CompositeAlpha = Candidate;
+            break;
+        }
     }
 
     uint32_t ImageCount = Caps.minImageCount + 1;
@@ -537,7 +612,7 @@ bool FRenderer::CreateSwapchain()
         .imageUsage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | (bCanCapture ? VK_IMAGE_USAGE_TRANSFER_SRC_BIT : 0u),
         .imageSharingMode = VK_SHARING_MODE_EXCLUSIVE,
         .preTransform = Caps.currentTransform,
-        .compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR,
+        .compositeAlpha = CompositeAlpha,
         .presentMode = VK_PRESENT_MODE_FIFO_KHR,
         .clipped = VK_TRUE,
         .oldSwapchain = OldSwapchain,
@@ -552,6 +627,7 @@ bool FRenderer::CreateSwapchain()
 
     SwapchainFormat = Format.format;
     SwapchainExtent = Extent;
+    LastWindowExtent = { uint32_t(Width), uint32_t(Height) };
     vkGetSwapchainImagesKHR(Device, Swapchain, &ImageCount, nullptr);
     SwapchainImages.resize(ImageCount);
     vkGetSwapchainImagesKHR(Device, Swapchain, &ImageCount, SwapchainImages.data());
@@ -584,8 +660,6 @@ bool FRenderer::CreateSwapchain()
 
 uint32_t FRenderer::FindMemoryType(const uint32_t TypeBits, const VkMemoryPropertyFlags Properties) const
 {
-    VkPhysicalDeviceMemoryProperties MemoryProperties;
-    vkGetPhysicalDeviceMemoryProperties(PhysicalDevice, &MemoryProperties);
     for (uint32_t Index = 0; Index < MemoryProperties.memoryTypeCount; ++Index)
     {
         if ((TypeBits & (1u << Index)) && (MemoryProperties.memoryTypes[Index].propertyFlags & Properties) == Properties)
@@ -593,6 +667,7 @@ uint32_t FRenderer::FindMemoryType(const uint32_t TypeBits, const VkMemoryProper
             return Index;
         }
     }
+
     std::fprintf(stderr, "No suitable Vulkan memory type\n");
     std::exit(1);
 }
@@ -773,8 +848,12 @@ void FRenderer::UploadTexture(const VkImage Image, const uint32_t Width, const u
     vkFreeMemory(Device, OneOffMemory, nullptr);
 }
 
-uint32_t FRenderer::CreateTexture(const uint32_t Width, const uint32_t Height, const std::vector<uint32_t>& Rgba)
+uint32_t FRenderer::CreateTexture(const uint32_t Width, const uint32_t Height, const std::span<const uint32_t> Rgba)
 {
+    if (Width == 0 || Height == 0 || Rgba.size() < size_t{ Width } * Height)
+    {
+        return UINT32_MAX;
+    }
     if (Textures.size() >= MaxTextures)
     {
         std::fprintf(stderr, "Texture limit (%u) reached\n", MaxTextures);
@@ -843,7 +922,7 @@ uint32_t FRenderer::CreateTexture(const uint32_t Width, const uint32_t Height, c
     return static_cast<uint32_t>(Textures.size() - 1);
 }
 
-FPackedSheet FRenderer::PackSpriteSheet(const std::vector<Gaf::FFrame>& Frames)
+FPackedSheet FRenderer::PackSpriteSheet(const std::span<const Gaf::FFrame> Frames)
 {
     FPackedSheet Packed;
     if (Frames.empty())
@@ -973,12 +1052,13 @@ void FRenderer::SetViewShift(const float X, const float Y)
 
 bool FRenderer::BeginFrame()
 {
+    EndUploadBatch();
     ShiftX = ShiftY = 0.f;
     // Wayland never reports a resize as out of date; the compositor would scale the stale images instead.
     int FramebufferWidth = 0;
     int FramebufferHeight = 0;
     glfwGetFramebufferSize(Window, &FramebufferWidth, &FramebufferHeight);
-    if (uint32_t(FramebufferWidth) != SwapchainExtent.width || uint32_t(FramebufferHeight) != SwapchainExtent.height)
+    if (uint32_t(FramebufferWidth) != LastWindowExtent.width || uint32_t(FramebufferHeight) != LastWindowExtent.height)
     {
         bSwapchainValid = false;
     }
@@ -994,7 +1074,7 @@ bool FRenderer::BeginFrame()
     }
 
     FFrame& Frame = Frames[FrameIndex];
-    vkWaitForFences(Device, 1, &Frame.InFlight, VK_TRUE, UINT64_MAX);
+    Check(vkWaitForFences(Device, 1, &Frame.InFlight, VK_TRUE, UINT64_MAX), "vkWaitForFences");
 
     const VkResult AcquireResult = vkAcquireNextImageKHR(Device, Swapchain, UINT64_MAX, Frame.ImageAcquired, VK_NULL_HANDLE, &ImageIndex);
     if (AcquireResult == VK_ERROR_OUT_OF_DATE_KHR)
@@ -1059,6 +1139,8 @@ void FRenderer::BeginRendering(const VkAttachmentLoadOp LoadOp)
     };
     vkCmdSetViewport(Cmd, 0, 1, &Viewport);
     vkCmdSetScissor(Cmd, 0, 1, &Scissor);
+    BoundPipeline = VK_NULL_HANDLE;
+    BoundDescriptorSet = VK_NULL_HANDLE;
 }
 
 void FRenderer::DrawSprite(const FSpriteSheet& Sheet, const size_t FrameIndexInSheet, const float CellX, const float CellY, const bool bMirrorX, const bool bMirrorY,
@@ -1096,24 +1178,38 @@ void FRenderer::DrawSprite(const FSpriteSheet& Sheet, const size_t FrameIndexInS
         return;
     }
 
+    const FTexture& Texture = Textures[Sheet.Texture];
     FSpritePush Push{
         .Rect = { Left, Top, Width, Height },
         .UvRect = { bMirrorX ? U1 : Frame.U0, bMirrorY ? Frame.V1 : Frame.V0, bMirrorX ? Frame.U0 : U1, bMirrorY ? Frame.V0 : Frame.V1 },
         .ScreenSize = { ScreenWidth, ScreenHeight },
+        .TextureSize = { float(Texture.Width), float(Texture.Height) },
     };
     UnpackColor(Diffuse, Push.Diffuse, Alpha);
     UnpackColor(Specular, Push.Specular);
     if (RotationDegrees != 0.f)
     {
-        constexpr double RadiansPerDegree = 3.14159265358979323846 / 180.;
+        constexpr double RadiansPerDegree = std::numbers::pi / 180.;
         const double Radians = double(RotationDegrees) * RadiansPerDegree;
         Push.Rotation[0] = float(std::cos(Radians));
         Push.Rotation[1] = float(std::sin(Radians));
         Push.Rotation[2] = PivotX;
         Push.Rotation[3] = PivotY;
     }
-    vkCmdBindPipeline(Cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, SpritePipelines[static_cast<size_t>(Blend)]);
-    vkCmdBindDescriptorSets(Cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, PipelineLayout, 0, 1, &Textures[Sheet.Texture].DescriptorSet, 0, nullptr);
+
+    const VkPipeline Pipeline = SpritePipelines[static_cast<size_t>(Blend)];
+    if (Pipeline != BoundPipeline)
+    {
+        vkCmdBindPipeline(Cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, Pipeline);
+        BoundPipeline = Pipeline;
+    }
+
+    if (Texture.DescriptorSet != BoundDescriptorSet)
+    {
+        vkCmdBindDescriptorSets(Cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, PipelineLayout, 0, 1, &Texture.DescriptorSet, 0, nullptr);
+        BoundDescriptorSet = Texture.DescriptorSet;
+    }
+
     vkCmdPushConstants(Cmd, PipelineLayout, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, sizeof(Push), &Push);
     vkCmdDraw(Cmd, 4, 1, 0, 0);
 }
@@ -1150,9 +1246,7 @@ const std::array<int32_t, 3>& FRenderer::GetUserGamma() const
 
 std::string FRenderer::GetDeviceName() const
 {
-    VkPhysicalDeviceProperties Properties{};
-    vkGetPhysicalDeviceProperties(PhysicalDevice, &Properties);
-    return Properties.deviceName;
+    return CachedDeviceName;
 }
 
 // The swapchain is UNORM, so the blends work on display values as the ramp did: a screen blend lifts, an inverse-source blend darkens.
@@ -1197,7 +1291,10 @@ void FRenderer::DoubleRect(const float X, const float Y, const float Width, cons
 
 void FRenderer::RequestCapture(const uint32_t Width, const uint32_t Height)
 {
-    CaptureSize = VkExtent2D{ Width, Height };
+    if (bCanCapture && Width > 0 && Height > 0)
+    {
+        CaptureSize = VkExtent2D{ Width, Height };
+    }
 }
 
 std::optional<std::vector<uint16_t>> FRenderer::TakeCapture()
@@ -1207,12 +1304,13 @@ std::optional<std::vector<uint16_t>> FRenderer::TakeCapture()
         return std::nullopt;
     }
 
-    vkQueueWaitIdle(Queue);
+    const uint32_t LastFrame = (FrameIndex + FramesInFlight - 1) % FramesInFlight;
+    Check(vkWaitForFences(Device, 1, &Frames[LastFrame].InFlight, VK_TRUE, UINT64_MAX), "vkWaitForFences");
     const VkExtent2D Size = *CaptureSize;
     const VkExtent2D Region = CaptureRegion;
     const bool bBgra = SwapchainFormat == VK_FORMAT_B8G8R8A8_UNORM || SwapchainFormat == VK_FORMAT_B8G8R8A8_SRGB;
     void* Mapped = nullptr;
-    vkMapMemory(Device, CaptureMemory, 0, VK_WHOLE_SIZE, 0, &Mapped);
+    Check(vkMapMemory(Device, CaptureMemory, 0, VK_WHOLE_SIZE, 0, &Mapped), "vkMapMemory");
     const auto* const Source = static_cast<const uint8_t*>(Mapped);
     std::vector<uint16_t> Pixels(size_t(Size.width) * Size.height);
     // Each pixel averages the block of the view it covers.
@@ -1264,9 +1362,12 @@ void FRenderer::EndFrame()
         vkCmdEndRendering(Cmd);
         // The letterboxed view, as BeginFrame placed it.
         const float Scale = std::min(SwapchainExtent.width / ScreenWidth, SwapchainExtent.height / ScreenHeight);
-        CaptureRegion = { std::max(1u, uint32_t(ScreenWidth * Scale)), std::max(1u, uint32_t(ScreenHeight * Scale)) };
-        const int32_t OffsetX = int32_t((SwapchainExtent.width - ScreenWidth * Scale) * 0.5f);
-        const int32_t OffsetY = int32_t((SwapchainExtent.height - ScreenHeight * Scale) * 0.5f);
+        const int32_t OffsetX = std::max(0, int32_t((SwapchainExtent.width - ScreenWidth * Scale) * 0.5f));
+        const int32_t OffsetY = std::max(0, int32_t((SwapchainExtent.height - ScreenHeight * Scale) * 0.5f));
+        CaptureRegion = {
+            std::min(std::max(1u, uint32_t(ScreenWidth * Scale)), SwapchainExtent.width - uint32_t(OffsetX)),
+            std::min(std::max(1u, uint32_t(ScreenHeight * Scale)), SwapchainExtent.height - uint32_t(OffsetY)),
+        };
         const VkDeviceSize ByteSize = VkDeviceSize(CaptureRegion.width) * CaptureRegion.height * 4;
         const VkBufferCreateInfo BufferInfo{
             .sType = VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO,
@@ -1365,6 +1466,14 @@ void FRenderer::ReleaseSpriteSheets()
 void FRenderer::Shutdown()
 {
     ReleaseSpriteSheets();
+    if (CaptureBuffer != VK_NULL_HANDLE)
+    {
+        vkDestroyBuffer(Device, CaptureBuffer, nullptr);
+        vkFreeMemory(Device, CaptureMemory, nullptr);
+        CaptureBuffer = VK_NULL_HANDLE;
+        CaptureMemory = VK_NULL_HANDLE;
+        CaptureSize.reset();
+    }
     for (const VkPipeline Pipeline : SpritePipelines)
     {
         vkDestroyPipeline(Device, Pipeline, nullptr);

@@ -60,10 +60,16 @@ enum class ESpriteBlend : uint8_t
 class FRenderer
 {
 public:
+    FRenderer() = default;
+    FRenderer(const FRenderer&) = delete;
+    FRenderer& operator=(const FRenderer&) = delete;
+    FRenderer(FRenderer&&) = delete;
+    FRenderer& operator=(FRenderer&&) = delete;
+
     bool Init(GLFWwindow* Window);
     void Shutdown();
 
-    static FPackedSheet PackSpriteSheet(const std::vector<Gaf::FFrame>& Frames);
+    static FPackedSheet PackSpriteSheet(std::span<const Gaf::FFrame> Frames);
     FSpriteSheet UploadSpriteSheet(const FPackedSheet& Packed);
     FSpriteSheet CreateSpriteSheet(const std::vector<Gaf::FFrame>& Frames);
     // Records subsequent texture uploads into one command buffer and submits them together on EndUploadBatch, avoiding one GPU stall per sheet.
@@ -134,7 +140,7 @@ private:
     bool CreateSwapchain();
     void DestroySwapchainResources();
     uint32_t FindMemoryType(uint32_t TypeBits, VkMemoryPropertyFlags Properties) const;
-    uint32_t CreateTexture(uint32_t Width, uint32_t Height, const std::vector<uint32_t>& Rgba);
+    uint32_t CreateTexture(uint32_t Width, uint32_t Height, std::span<const uint32_t> Rgba);
     void UploadTexture(VkImage Image, uint32_t Width, uint32_t Height, std::span<const uint32_t> Rgba, VkImageLayout From);
     void DrawGamma();
     // Starts drawing into the acquired image, letterboxed; a capture resumes it to add the gamma after the copy.
@@ -144,6 +150,8 @@ private:
     VkInstance Instance = VK_NULL_HANDLE;
     VkSurfaceKHR Surface = VK_NULL_HANDLE;
     VkPhysicalDevice PhysicalDevice = VK_NULL_HANDLE;
+    VkPhysicalDeviceMemoryProperties MemoryProperties{};
+    std::string CachedDeviceName;
     VkDevice Device = VK_NULL_HANDLE;
     uint32_t QueueFamily = 0;
     VkQueue Queue = VK_NULL_HANDLE;
@@ -152,6 +160,7 @@ private:
     VkSwapchainKHR Swapchain = VK_NULL_HANDLE;
     VkFormat SwapchainFormat = VK_FORMAT_UNDEFINED;
     VkExtent2D SwapchainExtent{};
+    VkExtent2D LastWindowExtent{};
     std::vector<VkImage> SwapchainImages;
     std::vector<VkImageView> SwapchainViews;
     // One per swapchain image, so a semaphore is never reused while the presentation engine still holds it.
@@ -165,6 +174,8 @@ private:
     VkPipelineCache PipelineCache = VK_NULL_HANDLE;
     VkPipeline SpritePipelines[static_cast<size_t>(ESpriteBlend::Count)]{};
     VkFormat PipelineFormat = VK_FORMAT_UNDEFINED;
+    VkPipeline BoundPipeline = VK_NULL_HANDLE;
+    VkDescriptorSet BoundDescriptorSet = VK_NULL_HANDLE;
     std::vector<FTexture> Textures;
     struct FStagingSlab
     {
