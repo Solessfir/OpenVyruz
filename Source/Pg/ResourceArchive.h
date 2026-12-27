@@ -18,6 +18,7 @@ public:
 
     // Name lookup is case-insensitive and uses backslash separators, as stored in the archive.
     std::optional<std::vector<uint8_t>> Read(std::string_view Name);
+    bool Contains(std::string_view Name) const;
 
     size_t GetEntryCount() const { return Entries.size(); }
 
@@ -39,7 +40,7 @@ public:
 private:
     struct FEntry
     {
-        uint32_t Offset = 0;
+        uint64_t Offset = 0;
         uint32_t Size = 0;
         uint8_t Flags = 0;
     };

@@ -113,6 +113,8 @@ bool FResourceArchive::Open(const std::filesystem::path& Path)
         if (Record.NameOffset < 0 || size_t(Record.NameOffset) >= NameTable.size() || uint64_t{ Header.DataOffset } + Record.Offset + Record.Size > FileSize)
         {
             Entries.clear();
+            StoredNames.clear();
+            File.close();
             return false;
         }
         const auto NameStart = NameTable.begin() + Record.NameOffset;
@@ -120,6 +122,8 @@ bool FResourceArchive::Open(const std::filesystem::path& Path)
         if (NameEnd == NameTable.end())
         {
             Entries.clear();
+            StoredNames.clear();
+            File.close();
             return false;
         }
 
@@ -127,7 +131,7 @@ bool FResourceArchive::Open(const std::filesystem::path& Path)
         StoredNames.emplace_back(Name);
         // vz-data.rsc stores v-turret-gun-udg.gaf twice with identical bytes; the first copy wins.
         Entries.emplace(NormalizeName(Name), FEntry{
-            .Offset = Header.DataOffset + Record.Offset,
+            .Offset = uint64_t{ Header.DataOffset } + Record.Offset,
             .Size = Record.Size,
             .Flags = Record.Flags,
         });
@@ -191,6 +195,11 @@ bool WriteResourceArchive(const std::filesystem::path& Path, const std::vector<s
     }
 
     return bool(Out);
+}
+
+bool FResourceArchive::Contains(const std::string_view Name) const
+{
+    return Entries.contains(NormalizeName(Name));
 }
 
 std::optional<std::vector<uint8_t>> FResourceArchive::Read(const std::string_view Name)

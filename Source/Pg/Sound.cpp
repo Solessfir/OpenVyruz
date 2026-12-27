@@ -364,7 +364,7 @@ double Sound::FMixer::SecondsLeft(const FChannel& Channel)
 uint32_t Sound::FMixer::Play(std::shared_ptr<const FSample> Sample, const bool bLoop, const uint32_t Priority, const uint32_t Mask,
     const std::optional<int> Volume, const std::optional<int> Pan)
 {
-    if (!Device || !Sample || Sample->FrameCount() == 0)
+    if (!Device || !Sample || Sample->FrameCount() == 0 || Sample->Rate == 0)
     {
         return 0;
     }

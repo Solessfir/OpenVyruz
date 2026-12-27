@@ -224,7 +224,7 @@ void FAudio::StartMusic()
         }
     }
 
-    if (Tracks[size_t(Track)])
+    if (Settings.bMusic && Track >= 1 && Track <= TrackCount && Tracks[size_t(Track)])
     {
         Mixer.SetPan(MusicChannel, 0);
         Mixer.SetVolume(MusicChannel, Settings.MusicVolume);
@@ -250,7 +250,7 @@ void FAudio::SetMusicOn(const bool bOn)
 
 void FAudio::SwitchMusic(const int NewTrack)
 {
-    if (NewTrack == Track)
+    if (NewTrack == Track || NewTrack < 1 || NewTrack > TrackCount)
     {
         return;
     }
@@ -515,8 +515,12 @@ void FAudio::DropVoices()
 
 void FAudio::UpdateVoices()
 {
+    if (Voices.empty())
+    {
+        return;
+    }
+
     constexpr uint32_t VoicePriority = 0xbf;
-    Mixer.SetVolume(VoiceChannel, Settings.VoicesVolume);
     const uint64_t Now = NowMilliseconds();
     std::erase_if(Voices, [&](FQueuedVoice& Queued)
     {
