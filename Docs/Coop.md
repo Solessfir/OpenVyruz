@@ -7,7 +7,7 @@ The port's co-op campaign, which the original does not have: up to four players 
 Every player is a level object of the player's class with its own ship, inventory, weapons, surprises and death, all stepped by the same code as a lone player (`FLevelPlayer` in `Source/Main.cpp`). The level's bodies, actors, doors, generators, turrets and shots step once a step and meet every player (`FPlayerTargets` in `Source/Game/Engine.h`):
 
 - **Enemies:** a seeker or tracker hunts the nearest player its sensor finds and keeps it while it can; a turret locks onto one player at a time; an actor's or a drifting body's knock hits the player nearest it. A downed player is left alone: no seeker takes it, a turret locked onto it lets go at once, and a knock or a turret's aim goes for the nearest standing player before it (`NearestPlayer`).
-- **Shots and blasts:** another object's shot can strike any player, a player's shot strikes no player, and a player's blast, from a shot or from its death, hurts that player and the enemies but spares the others: there is no friendly fire. Hits, misses, kills and the fast-kill window belong to the player who fired.
+- **Shots and blasts:** friendly fire is on: any shot can strike another player (skipping only its own shooter), and any blast hurts every player in range as well as enemies. Hits, misses, kills and the fast-kill window belong to the player who fired.
 - **Toughness:** the hunters' energy, shield and shield maximum are multiplied by `1 + 0.6 * (players - 1)` (`CoopHunterScale`), as the second player arrives and for every hunter born later. A saved session keeps them as a lone player meets them, so loading it toughens them afresh for the players then.
 
 ## The team

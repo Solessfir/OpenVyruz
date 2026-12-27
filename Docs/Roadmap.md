@@ -11,4 +11,4 @@ Version 1, the single-player campaign with the intro and cutscenes, is done. Pla
   - **Death:** at zero energy a player is downed instead of exploding and a teammate standing close for about 2 seconds revives them. Unrevived after about 30 seconds, they respawn at the team's last saving plot. With everyone down at once the team reloads the last save.
   - **Lifts:** a lift waits until every standing player is in it.
   - **Saves:** the host's session is the game; saving plots save it for the team, and joining players play on the host's progress.
-  - **Friendly fire:** none.
+  - **Friendly fire:** enabled; a player's shots and blasts hurt teammates as well as enemies.
