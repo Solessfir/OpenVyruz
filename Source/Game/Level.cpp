@@ -211,10 +211,29 @@ std::expected<FBlock, std::string> ParseBlocks(const std::string_view Text)
     return Root;
 }
 
+bool EqualsIgnoreCase(const std::string_view A, const std::string_view B)
+{
+    if (A.size() != B.size())
+    {
+        return false;
+    }
+
+    for (size_t Index = 0; Index < A.size(); ++Index)
+    {
+        const char Ca = A[Index] >= 'A' && A[Index] <= 'Z' ? char(A[Index] + ('a' - 'A')) : A[Index];
+        const char Cb = B[Index] >= 'A' && B[Index] <= 'Z' ? char(B[Index] + ('a' - 'A')) : B[Index];
+        if (Ca != Cb)
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 bool IsAttribute(const FBlock& Block)
 {
-    const std::string Kind = ToLower(Block.Kind);
-    return Kind == "type" || Kind == "add" || Kind == "create";
+    return EqualsIgnoreCase(Block.Kind, "type") || EqualsIgnoreCase(Block.Kind, "add") || EqualsIgnoreCase(Block.Kind, "create");
 }
 
 // LoadObjectClassLibrary at 0040a010 appends attributes; LevelLoad3do at 00413d80 overrides each inherited attribute once.
@@ -222,27 +241,29 @@ void MergeProperties(FBlock& Target, const FBlock& Source, const bool bInstance 
 {
     for (const auto& [Key, Value] : Source.Fields)
     {
-        const std::string LowerKey = ToLower(Key);
-        if (LowerKey == "override-attributes")
+        if (EqualsIgnoreCase(Key, "override-attributes"))
         {
             std::erase_if(Target.Children, IsAttribute);
         }
-        else if (LowerKey == "override-objects" || LowerKey == "override-random-objects")
+        else if (EqualsIgnoreCase(Key, "override-objects") || EqualsIgnoreCase(Key, "override-random-objects"))
         {
-            const std::string_view Directive = LowerKey == "override-objects" ? "have" : "random";
-            std::erase_if(Target.Fields, [&](const auto& Field) { return ToLower(Field.first.substr(0, Field.first.find_first_of(" \t"))) == Directive; });
+            const std::string_view Directive = EqualsIgnoreCase(Key, "override-objects") ? "have" : "random";
+            std::erase_if(Target.Fields, [&](const auto& Field)
+            {
+                return EqualsIgnoreCase(std::string_view(Field.first).substr(0, Field.first.find_first_of(" \t")), Directive);
+            });
         }
     }
 
     std::erase_if(Target.Fields, [&](const auto& Field)
     {
-        const std::string Key = ToLower(Field.first.substr(0, Field.first.find_first_of(" \t")));
-        if (Key == "have" || Key == "random")
+        const std::string_view Key = std::string_view(Field.first).substr(0, Field.first.find_first_of(" \t"));
+        if (EqualsIgnoreCase(Key, "have") || EqualsIgnoreCase(Key, "random"))
         {
             return false;
         }
 
-        return std::ranges::any_of(Source.Fields, [&](const auto& Override) { return ToLower(Field.first) == ToLower(Override.first); });
+        return std::ranges::any_of(Source.Fields, [&](const auto& Override) { return EqualsIgnoreCase(Field.first, Override.first); });
     });
     Target.Fields.insert(Target.Fields.end(), Source.Fields.begin(), Source.Fields.end());
 
@@ -697,10 +718,9 @@ std::expected<FLevelPropertyBlock, std::string> ParseLevelBlocks(const std::stri
 
 std::string_view FLevelPropertyBlock::Find(const std::string_view Field) const
 {
-    const std::string LowerField = ToLower(Field);
     for (const auto& [Key, Value] : std::views::reverse(Fields))
     {
-        if (ToLower(Key) == LowerField)
+        if (EqualsIgnoreCase(Key, Field))
         {
             return Value;
         }
@@ -907,10 +927,11 @@ std::expected<FLevel, std::string> LoadLevel(FResourceArchive& Archive, const st
         std::vector<std::string> CarriedNames;
         std::erase_if(Instance.Fields, [&](const auto& Field)
         {
-            const bool bHave = Field.second.empty() && ToLower(Field.first.substr(0, Field.first.find_first_of(" \t"))) == "have";
+            const size_t Blank = Field.first.find_first_of(" \t");
+            const bool bHave = Field.second.empty() && Blank != std::string::npos && EqualsIgnoreCase(std::string_view(Field.first).substr(0, Blank), "have");
             if (bHave)
             {
-                CarriedNames.emplace_back(Trim(std::string_view(Field.first).substr(Field.first.find_first_of(" \t") + 1)));
+                CarriedNames.emplace_back(Trim(std::string_view(Field.first).substr(Blank + 1)));
             }
 
             return bHave;

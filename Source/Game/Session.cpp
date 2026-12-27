@@ -1,5 +1,7 @@
 #include "Game/Session.h"
 
+#include <cmath>
+
 #include "Game/Collision.h"
 #include "Pg/File.h"
 #include "Pg/ResourceArchive.h"
@@ -37,7 +39,13 @@ std::string ToLowerCopy(const std::string_view Text)
 
 int Integer(const std::string_view Text)
 {
-    return int(ParseLevelFloat(Text).value_or(0.f));
+    const float Value = ParseLevelFloat(Text).value_or(0.f);
+    if (!std::isfinite(Value))
+    {
+        return 0;
+    }
+
+    return int(std::clamp(double(Value), double(std::numeric_limits<int>::min()), double(std::numeric_limits<int>::max())));
 }
 
 FLevelPropertyBlock* FindChild(FLevelPropertyBlock& Properties, const std::string_view Kind, const std::string_view Name)
@@ -284,8 +292,9 @@ std::vector<std::pair<int, std::filesystem::path>> NumberedSessions(const std::f
     {
         const std::string Name = Entry.path().filename().string();
         int Number = 0;
+        const auto [End, ParseError] = Name.size() > 1 ? std::from_chars(Name.data() + 1, Name.data() + Name.size(), Number) : std::from_chars_result{};
         if (Entry.is_directory(Error) && Name.size() > 1 && (Name.front() == 's' || Name.front() == 'S') &&
-            std::from_chars(Name.data() + 1, Name.data() + Name.size(), Number).ec == std::errc() && Number >= 0)
+            ParseError == std::errc() && End == Name.data() + Name.size() && Number >= 0)
         {
             Result.emplace_back(Number, Entry.path());
         }
@@ -295,11 +304,22 @@ std::vector<std::pair<int, std::filesystem::path>> NumberedSessions(const std::f
     return Result;
 }
 
+bool IsSafePathSegment(const std::string_view Segment)
+{
+    return !Segment.empty() && Segment != "." && Segment != ".." && Segment.find('/') == std::string_view::npos &&
+        Segment.find('\\') == std::string_view::npos && Segment.find(':') == std::string_view::npos && Segment.find("..") == std::string_view::npos;
+}
+
 // The level's file name in the session, <zone>-<level>.<extension>.
 std::filesystem::path SessionFile(const FSession& Session, const std::string_view Extension)
 {
     std::string Name = Session.LevelPath;
     std::ranges::replace(Name, '\\', '-');
+    if (!IsSafePathSegment(Name) || !IsSafePathSegment(Extension))
+    {
+        return {};
+    }
+
     return Session.Folder / std::format("{}.{}", Name, Extension);
 }
 
@@ -504,10 +524,13 @@ std::vector<std::vector<size_t>> ResolveCarriedObjects(FLevel& Level)
             // "HAVE <name> <timeout>" sets the carried item's timeout.
             if (Blank != std::string::npos)
             {
-                if (FLevelPropertyBlock* const Item = FindChild(Object.Properties, "type", "Item"))
+                if (const size_t Start = Line.find_first_not_of(" \t", Blank); Start != std::string::npos)
                 {
-                    const std::string_view Count = std::string_view(Line).substr(Line.find_first_not_of(" 	", Blank));
-                    Item->Fields.emplace_back("Timeout", std::string(Count));
+                    if (FLevelPropertyBlock* const Item = FindChild(Object.Properties, "type", "Item"))
+                    {
+                        const std::string_view Count = std::string_view(Line).substr(Start);
+                        Item->Fields.emplace_back("Timeout", std::string(Count));
+                    }
                 }
             }
         }
@@ -518,6 +541,11 @@ std::vector<std::vector<size_t>> ResolveCarriedObjects(FLevel& Level)
 
 std::filesystem::path PlayerSessionFolder(const std::filesystem::path& GameFolder, const std::string_view PlayerName)
 {
+    if (!IsSafePathSegment(PlayerName))
+    {
+        return GameFolder / "session" / "player";
+    }
+
     return GameFolder / "session" / std::filesystem::path(PlayerName);
 }
 
@@ -576,7 +604,8 @@ std::optional<FSession> ParseLastText(const std::string_view Text)
     const auto Number = [&](const size_t Line, auto& Out)
     {
         const std::string_view Value = Lines[Line];
-        return std::from_chars(Value.data(), Value.data() + Value.size(), Out).ec == std::errc();
+        const auto [End, Error] = std::from_chars(Value.data(), Value.data() + Value.size(), Out);
+        return Error == std::errc() && End == Value.data() + Value.size();
     };
     FSession Session;
     int Clock = 0;
@@ -584,15 +613,16 @@ std::optional<FSession> ParseLastText(const std::string_view Text)
     int Difficulty = 0;
     const std::string_view File = Lines[FileLine];
     const size_t Dot = File.rfind('.');
+    const std::string_view LevelStem = Dot != std::string_view::npos ? File.substr(0, Dot) : std::string_view{};
     if (!Number(ClockLine, Clock) || !Number(EnergyLine, Session.Energy) || !Number(ShieldLine, Session.Shield) || !Number(SlotLine, Slot) ||
         !Number(DifficultyLine, Difficulty) || !Number(HitsLine, Session.ShotsHit) || !Number(MissesLine, Session.ShotsMissed) || !Number(KillsLine, Session.Kills) ||
-        !Number(EarnedLine, Session.Earned) || !Number(MoneyLine, Session.Money) || Lines[ZoneLine].empty() || Dot == 0 || Dot == std::string_view::npos ||
-        Difficulty < 0 || Difficulty >= int(DifficultyLevelCount) || Slot < 0)
+        !Number(EarnedLine, Session.Earned) || !Number(MoneyLine, Session.Money) || !std::isfinite(Session.Energy) || !std::isfinite(Session.Shield) ||
+        !IsSafePathSegment(Lines[ZoneLine]) || !IsSafePathSegment(LevelStem) || Difficulty < 0 || Difficulty >= int(DifficultyLevelCount) || Slot < 0)
     {
         return std::nullopt;
     }
 
-    Session.LevelPath = std::format("{}\\{}", ToLowerCopy(Lines[ZoneLine]), ToLowerCopy(File.substr(0, Dot)));
+    Session.LevelPath = std::format("{}\\{}", ToLowerCopy(Lines[ZoneLine]), ToLowerCopy(LevelStem));
     Session.LevelName = std::string(Lines[NameLine]);
     Session.Clock = uint32_t(Clock);
     Session.WeaponSlot = size_t(Slot);
