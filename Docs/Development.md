@@ -7,8 +7,9 @@ OpenVyruz is a functional (non-matching) reimplementation of `Vyruz.exe` 1.31.01
 | Path | Contents |
 |---|---|
 | `Source\Pg\` | Reimplementation of the original `pg\lib\` engine library (archive, GAF, LZSS, fonts, sound mixer, video) |
-| `Source\Game\` | Reimplementation of the original `vzed\` game code (levels, frame clock, collision, route search, movement, combat, panel, menus, sessions) |
-| `Source\Render\` | Vulkan renderer replacing the original Direct3D 6 path |
+| `Source\Game\` | Reimplementation of the original `vzed\` game code (levels, frame clock, collision, route search, movement, combat, panel, menus, menu flow, extras, settings, sessions, level loop, archive verification) |
+| `Source\Platform\` | Window, fullscreen, cursor, letterbox and event loop over GLFW |
+| `Source\Render\` | Vulkan renderer and level sprite scene replacing the original Direct3D 6 path |
 | `Source\Net\` | The co-op's UDP transport over ENet |
 | `Source\Shaders\` | Slang shaders |
 | `Source\Tools\` | `--extract` and `--compress` |

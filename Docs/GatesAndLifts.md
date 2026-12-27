@@ -104,7 +104,7 @@ A level change through a lift fades out and the next level fades in, in the game
 - Each closed gate is then opened by the player.
 - The player rides each usable lift with its key, waiting on it until it leaves.
 
-`RunLevel` in `Source/Main.cpp` plays one level and returns the next level's path, carrying the player object, state, inventory, selected weapon and game clock. `--verify-game` also loads the level each lift leads to.
+`RunLevel` in `Source/Game/LevelLoop.cpp` plays one level and returns the next level's path, carrying the player object, state, inventory, selected weapon and game clock. `--verify-game` also loads the level each lift leads to.
 
 Not ported yet:
 
