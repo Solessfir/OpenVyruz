@@ -271,6 +271,7 @@ FCollisionPoint Displacement(FPlayerState& Player, const FMovementClass& Class, 
     double X = 0.;
     double Y = 0.;
     float PreviousMagnitude = 0.f;
+
     if (Player.bPushed)
     {
         X = Player.Velocity.X;
@@ -349,6 +350,7 @@ FCollisionPoint Displacement(FPlayerState& Player, const FMovementClass& Class, 
     const bool bMovingX = X != 0. && std::abs(X) > ThresholdX;
     const bool bMovingY = Y != 0. && ThresholdY < std::abs(Y);
     float Magnitude = 0.f;
+
     if (bMovingX || bMovingY)
     {
         Magnitude = float(std::sqrt(Y * Y + X * X));
@@ -446,6 +448,7 @@ EBounce Bounce(FPlayerState& Player, const FMovementClass& Class, const FPlayerC
     const FCollisionPoint Reflected{ .X = float(std::cos(double(NormalAngle)) * Magnitude), .Y = float(std::sin(double(NormalAngle)) * Magnitude) };
     double X = float((double(Motion.X) - Reflected.X) - Reflected.X);
     double Y = float((double(Motion.Y) - Reflected.Y) - Reflected.Y);
+
     if (Class.Elasticity != 1.f)
     {
         X = float(X * Class.Elasticity);
@@ -462,6 +465,7 @@ EBounce Push(FPlayerState& Mover, const FMovementClass& MoverClass, const FPlaye
     const FCollisionPoint Relative{ .X = float(double(Contact.X) - double(Mover.Center.X)), .Y = float(double(Contact.Y) - double(Mover.Center.Y)) };
     FCollisionPoint Motion = Mover.Velocity;
     const bool bMoved = Mover.Position.X != Mover.PreviousPosition.X || Mover.Position.Y != Mover.PreviousPosition.Y;
+
     if (!bMoved && Command.Thrust != EPlayerThrust::None)
     {
         const FCollisionPoint Facing = FacingVector(Mover.Direction);
@@ -488,6 +492,7 @@ EBounce Push(FPlayerState& Mover, const FMovementClass& MoverClass, const FPlaye
     const double Normal = AngleFrom(double(Mover.Center.X) - Contact.X, double(Mover.Center.Y) - Contact.Y);
     const FCollisionPoint Along = Project(Motion, Normal);
     const auto Elastic = [](const double Value, const float Elasticity) { return Elasticity == 1.f ? Value : Value * Elasticity; };
+
     if (Target.Class.Friction.X == 0.f)
     {
         Mover.Velocity = { .X = float(-Elastic(Along.X, MoverClass.Elasticity)), .Y = float(-Elastic(Along.Y, MoverClass.Elasticity)) };
@@ -499,6 +504,7 @@ EBounce Push(FPlayerState& Mover, const FMovementClass& MoverClass, const FPlaye
     const double TargetWeight = float(Target.Class.Weight * WeightScale);
     const double Total = float(TargetWeight + MoverWeight);
     FCollisionPoint Other{};
+
     if (!IsZero(Target.State.Velocity))
     {
         if (MoverClass.Friction.X == 0.f)
@@ -700,6 +706,7 @@ EPlayerTurn TurnTowardSight(const FPlayerState& Player, const FCollisionPoint Sc
     const int Current = Player.Direction;
     const bool bMoving = Player.Position.X != Player.PreviousPosition.X || Player.Position.Y != Player.PreviousPosition.Y;
     constexpr int SteadyDistance = 2;
+
     if ((bMoving && DirectionDistance(Target, Current) < SteadyDistance) || Target == Current || Target == NoDirection || Current == NoDirection)
     {
         return EPlayerTurn::None;
@@ -722,6 +729,7 @@ float AimOffDirections(const FPlayerState& Player, const FCollisionPoint ScreenV
     const FCollisionPoint Facing = CollisionFromWorld(WorldFacingVector(Player.Direction));
     const FCollisionPoint Vector = CollisionFromWorld(ScreenVector);
     const float Lengths = std::hypot(Facing.X, Facing.Y) * std::hypot(Vector.X, Vector.Y);
+
     if (Lengths <= 0.f)
     {
         return 0.f;
@@ -792,6 +800,7 @@ uint32_t StickMoveInput(const FPlayerState& Player, const FCollisionPoint Screen
     constexpr int OnCourse = 1;
     const int Ahead = Wrap(Target - Current);
     const int Off = std::min(Ahead, DirectionCount - Ahead);
+
     if (Off <= OnCourse)
     {
         return PlayerInputForward;
@@ -808,6 +817,7 @@ uint32_t FacingMoveInput(const FPlayerState& Player, const FCollisionPoint Scree
     const FCollisionPoint Facing = WorldFacingVector(Player.Direction);
     const float FacingLength = std::hypot(Facing.X, Facing.Y);
     const float Length = std::hypot(ScreenVector.X, ScreenVector.Y);
+
     if (FacingLength == 0.f || Length == 0.f)
     {
         return 0;
@@ -851,6 +861,7 @@ std::expected<FMovementClass, std::string> ReadMovementProperties(const FLevelPr
     const FLevelPropertyBlock* const Weight = FindBlock(Properties, "Weight");
     const std::optional<FCollisionPoint> Friction = ParsePair(Properties.Find("Friction-factor"));
     const std::optional<FCollisionPoint> Threshold = ParsePair(Properties.Find("Friction-threshold"));
+
     if (!Thrust || !Weight || !Friction || !Threshold)
     {
         return std::unexpected(std::format("{}: missing Thrust, Weight or friction properties", ClassName));
@@ -1067,6 +1078,7 @@ const FObjectBody* StepPlayer(FPlayerState& Player, const FMovementClass& Class,
     constexpr float UpperMargin = 2.f;
     const float ExtentX = float(Level.WorldExtentX);
     const float ExtentY = float(Level.WorldExtentY);
+
     if (Player.Position.X < LowerLimit)
     {
         Player.Position.X = LowerLimit;
@@ -1581,6 +1593,7 @@ std::expected<void, std::string> VerifyPlayerMovement()
         FPlayerState Bullet{ .Speed = BulletThrust, .Direction = Direction };
         const FCollisionPoint Delta = Displacement(Bullet, BulletClass, { .Thrust = EPlayerThrust::Forward }, 1.f);
         const FCollisionPoint Facing = FacingVector(Direction);
+
         if (std::abs(Delta.X - BulletThrust * Facing.X) > Tolerance || std::abs(Delta.Y - BulletThrust * Facing.Y) > Tolerance)
         {
             return std::unexpected("Stationary bullet direction self-check failed");
@@ -2383,6 +2396,7 @@ size_t CollectPickups(const FPlayerState& Player, const FMovementClass& Class, F
             constexpr std::array MoneyVoices = { EVoice::Laugh, EVoice::Yeepee, EVoice::Yeah, EVoice::Hey, EVoice::Yo, EVoice::GiveMe };
             constexpr uint32_t MoneyVoiceMask = 0xf;
             constexpr uint32_t MoneyVoiceDuration = 1000;
+
             if (const uint32_t Pick = GetVoiceClock() & MoneyVoiceMask; Pick < MoneyVoices.size())
             {
                 QueueVoice(MoneyVoices[Pick], 0, MoneyVoiceDuration, 0);
@@ -2519,6 +2533,7 @@ std::optional<int> PlayBob(FObjectBob& Bob, const EBobMode Mode, const int32_t S
     constexpr double QuarterTurn = std::numbers::pi_v<float> / 2.f;
     const double Angle = double(Bob.Timer) / double(Bob.Period);
     const int Altitude = TruncateLow(std::sin(Angle + double(Bob.Phase)) * double(Bob.Amplitude)) + Bob.Average;
+
     if (Mode == EBobMode::Play || (Mode == EBobMode::Rise && Angle < QuarterTurn))
     {
         Bob.Timer += StepMilliseconds;
@@ -2948,6 +2963,7 @@ void AreaDamage(FCombat& Combat, const FCollisionPoint Center, const FWorldCell 
         const double DeltaX = double(ObjectCenter.X) - double(Center.X);
         const double DeltaY = double(ObjectCenter.Y) - double(Center.Y);
         const int DistanceSquared = int(DeltaX * DeltaX + DeltaY * DeltaY);
+
         if (DistanceSquared >= Radius * Radius)
         {
             return std::nullopt;
@@ -2985,6 +3001,7 @@ void AreaDamage(FCombat& Combat, const FCollisionPoint Center, const FWorldCell 
             constexpr int ShakeBase = 8;
             constexpr int ShakeDivisor = 100;
             constexpr int ShakeLimit = 0x20;
+
             if (ShakeDamage <= *Amount && !Combat.bFinale)
             {
                 const int Range = std::min(int(*Amount) / ShakeDivisor + ShakeBase, ShakeLimit);
@@ -2998,6 +3015,7 @@ void AreaDamage(FCombat& Combat, const FCollisionPoint Center, const FWorldCell 
             constexpr int32_t StrongFlash = 60;
             constexpr int32_t WeakFlash = 30;
             constexpr int32_t BlastFlashLimit = 100;
+
             if (CryDamage <= *Amount && 0.f < Player.Inventory.Energy)
             {
                 PushGamma(Player.Inventory.Surprises.Gamma, *Amount < StrongBlast ? WeakFlash : StrongFlash, BlastFlashLimit);
@@ -3186,6 +3204,7 @@ void ThrowBounceSpark(FCombat& Combat, const std::array<std::string, 4>& Sides, 
     constexpr int CellHeightShift = 5;
     const auto Cell = [](const FCollisionPoint At) { return std::pair(uint32_t(int32_t(At.X)) >> CellWidthShift, uint32_t(int32_t(At.Y)) >> CellHeightShift); };
     const size_t ClassIndex = size_t(Class - Combat.EffectClasses.begin());
+
     if (std::ranges::any_of(Combat.Effects, [&](const FEffect& Effect) { return Effect.ClassIndex == ClassIndex && !Effect.bFinished && Cell(Effect.Position) == Cell(Spot); }))
     {
         return;
@@ -3305,6 +3324,7 @@ void RunCreates(FCombat& Combat, const FLevel& Level, const std::span<const FCre
             constexpr int LastDirection = DirectionCount - 1;
             const int Direction = Create.bRandomDirection ? Combat.MiscRandom.Range(0, LastDirection) : 0;
             std::expected<FMovementClass, std::string> Movement = ReadMovementProperties(Resolved, Create.Name, 0, false);
+
             if (Movement)
             {
                 FTrail::FFlight Flight{ .Class = *Movement };
@@ -3512,6 +3532,7 @@ std::expected<void, std::string> LoadEffect(FCombat& Combat, const FLevel& Level
     const FLevelPropertyBlock* const Class = FindClass(Level, Name);
     const auto GafPath = Level.ClassGafPaths.find(Name);
     const FLevelPropertyBlock* const Effect = Class ? FindTypeBlock(*Class, "FX") : nullptr;
+
     if (!Effect || GafPath == Level.ClassGafPaths.end())
     {
         return std::unexpected(std::format("unknown FX class '{}'", Name));
@@ -3521,6 +3542,7 @@ std::expected<void, std::string> LoadEffect(FCombat& Combat, const FLevel& Level
     const std::optional<std::vector<uint8_t>> File = Archive.Read(GafPath->second);
     const std::optional<std::vector<Gaf::FFrame>> Bitmaps = File ? Gaf::LoadFrames(*File) : std::nullopt;
     const std::optional<std::vector<Gaf::FAnimation>> Animations = Bitmaps ? Gaf::LoadAnimations(*File, Bitmaps->size()) : std::nullopt;
+
     if (!Animations || GafIndex < 1 || size_t(GafIndex) > Animations->size())
     {
         return std::unexpected(std::format("FX class '{}': cannot load animation {} of {}", Name, GafIndex, GafPath->second));
@@ -3659,6 +3681,7 @@ EWeaponFire FireWeapon(FCombat& Combat, FWeaponState& State, const FShooter& Sho
     // The shot is the bound stock's ammo (object +0x250), which may be any of the weapon's blocks'; a stock of an unloaded class shoots the first block's.
     const auto StockAmmo = Stock ? std::ranges::find(Combat.AmmoClasses, ToLowerName(Stock->Name), &FAmmoClass::Name) : Combat.AmmoClasses.end();
     const auto Ammo = StockAmmo != Combat.AmmoClasses.end() ? StockAmmo : std::ranges::find(Combat.AmmoClasses, Weapon.Ammo, &FAmmoClass::Name);
+
     // The player's weapon switches when it runs dry (WeaponHasAmmo at 00444450, in StepPlayerWeapon); the original would switch the player's weapon for any shooter, but only the player ever runs out.
     if (!Stock || Stock->Count < 1.f || Ammo == Combat.AmmoClasses.end() || Shooter.Direction == NoDirection)
     {
@@ -3689,6 +3712,7 @@ EWeaponFire FireWeapon(FCombat& Combat, FWeaponState& State, const FShooter& Sho
         const bool bSecondSide = Side == 1;
         const bool bSideFitted = Weapon.WeaponsGap == 0.f || (bSecondSide ? Weapon.bRightSide : Weapon.bLeftSide);
         const bool bSideTurn = !Weapon.bAlternated || State.bAlternateSide != bSecondSide;
+
         if (!bSideFitted || !bSideTurn)
         {
             continue;
@@ -3841,6 +3865,7 @@ int PositionalPan(const FSoundEmitter& Emitter)
     constexpr float HalfScreen = 320.f;
     constexpr float FullPan = float(Sound::MaxPan);
     const float Offset = Listener.X - Emitter.X;
+
     if (Offset < 0.f)
     {
         return -Offset < HalfScreen ? TruncateLow(double(Offset) * double(-FullPan) / double(HalfScreen)) : Sound::MaxPan;
@@ -3865,6 +3890,7 @@ FSoundEmitter MakeSoundEmitter(const std::string_view ChannelRange, const std::s
     FSoundEmitter Emitter{ .X = X, .Y = Y, .Altitude = Altitude };
     int First = 0;
     int Last = 0;
+
     if (std::sscanf(std::string(ChannelRange).c_str(), "%d , %d", &First, &Last) == 2)
     {
         if (Last < First)
@@ -3889,6 +3915,7 @@ void PlayFrameSound(const Gaf::FAnimation& Animation, const Gaf::FAnimationFrame
     constexpr uint32_t SoundEventFlag = 1;
     constexpr uint32_t AnywherePriority = 0x7f;
     constexpr uint32_t SoundFxChannel = 2;
+
     if (!AnimationMixer || (Frame.EventFlags & SoundEventFlag) == 0 || !Animation.Samples || Frame.EventValue == 0 || Frame.EventValue > Animation.Samples->size())
     {
         return;
@@ -4001,6 +4028,7 @@ std::expected<std::vector<FDoor>, std::string> CreateDoors(const FLevel& Level, 
         const FLevelObject& Object = Level.Objects[Index];
         const bool bLift = Object.SubType == "lift";
         const FLevelPropertyBlock* const Block = FindTypeBlock(Object.Properties, bLift ? "Lift" : "Gate");
+
         if ((!bLift && Object.SubType != "gate") || !Block || !BodyOf[Index])
         {
             continue;
@@ -4101,6 +4129,7 @@ void ReportDoorContact(const std::span<const FDoor> Doors, const FObjectBody& Bo
     constexpr uint32_t LifeMilliseconds = 2000;
     constexpr uint32_t Font = 6;
     const auto Door = std::ranges::find(Doors, Body.ObjectIndex, &FDoor::ObjectIndex);
+
     if (Door == Doors.end() || Body.bPassable)
     {
         return;
@@ -4109,6 +4138,7 @@ void ReportDoorContact(const std::span<const FDoor> Doors, const FObjectBody& Bo
     const bool bNeedsKey = Door->Id != 0 && !CarriesKey(Inventory.Keys, Door->Id);
     const bool bCode = (Door->Flags & DoorNeedsCode) != 0;
     std::string Text;
+
     if (Player.bInvisible)
     {
         Messages.Add({
@@ -4648,6 +4678,7 @@ void StepGenerators(FCombat& Combat, FLevel& Level, std::vector<FObjectBody>& Bo
         const FCollisionPoint Position = Body.State.Position;
         const std::optional<size_t> Created = CreateLevelObject(Level, Generator.Product, Position.X, Position.Y);
         std::optional<FObjectBody> Product = Created ? CreateObjectBody(Level, *Created) : std::nullopt;
+
         if (!Product)
         {
             if (Created)
@@ -4695,6 +4726,7 @@ std::expected<void, std::string> ArmSeeker(FCombat& Combat, const FLevel& Level,
     const auto WeaponEntry = std::ranges::find_if(Object.Properties.Children, [](const FLevelPropertyBlock& Child) { return Child.Kind == "ADD" && Child.Name == "Weapon"; });
     const auto AmmoEntry = std::ranges::find_if(Object.Properties.Children, [](const FLevelPropertyBlock& Child) { return Child.Kind == "ADD" && Child.Name == "Ammo"; });
     FSeeker* const Seeker = Body.Actor && Body.Actor->Seeker ? &*Body.Actor->Seeker : nullptr;
+
     if (!Seeker || WeaponEntry == Object.Properties.Children.end())
     {
         return {};
@@ -4748,6 +4780,7 @@ std::vector<FDecorAnimation> StartLevelMapAnimations(const FLevel& Level, FResou
         const size_t File = Path.rfind('\\');
         const size_t Folder = File == std::string::npos || File == 0 ? std::string::npos : Path.rfind('\\', File - 1);
         const size_t Kind = Folder == std::string::npos || Folder == 0 ? std::string::npos : Path.rfind('\\', Folder - 1);
+
         if (Kind == std::string::npos || ToLowerName(std::string_view(Path).substr(Kind + 1, Folder - Kind - 1)) != "anim")
         {
             continue;
@@ -4898,6 +4931,7 @@ std::expected<FCombat, std::string> CreateCombat(FLevel& Level, const FLevelObje
         const FLevelPropertyBlock* const Seeker = FindTypeBlock(Object.Properties, "Seeker");
         const auto WeaponEntry = std::ranges::find_if(Object.Properties.Children, [](const FLevelPropertyBlock& Child) { return Child.Kind == "ADD" && Child.Name == "Weapon"; });
         const auto AmmoEntry = std::ranges::find_if(Object.Properties.Children, [](const FLevelPropertyBlock& Child) { return Child.Kind == "ADD" && Child.Name == "Ammo"; });
+
         if (Object.SubType != "turret" || !Seeker || WeaponEntry == Object.Properties.Children.end())
         {
             continue;
@@ -5218,6 +5252,7 @@ void StepPlayerWeapon(FCombat& Combat, const bool bFire, FPlayerState& Player, c
         constexpr int32_t SpreadOpening = 100;
         constexpr int32_t SpreadOpenStep = 20;
         constexpr int32_t SpreadCloseStep = -50;
+
         if (Surprises.TripleSpread != 0)
         {
             Surprises.TripleSpreadStep = SpreadCloseStep;
@@ -5270,6 +5305,7 @@ void StepPlayerWeapon(FCombat& Combat, const bool bFire, FPlayerState& Player, c
         constexpr int32_t NoteY = 0x6e;
         constexpr uint32_t NoteLifeMilliseconds = 2000;
         constexpr uint32_t PanelScreenFont = 3;
+
         if (!Combat.Details.bGreenInfo)
         {
             return;
@@ -5424,11 +5460,13 @@ uint32_t RangeState(const FObjectBody& Body, const FRouteWork& Work, const FPlay
     const bool bFacingCheck = Target && !Body.Actor->bTurnOnPlace;
     const int TableDirection = Wrap(Body.State.Direction + DirectionVectorOffset);
     const float RadiusSquared = float(Work.Radius * Work.Radius);
+
     if (Target && OnLastSegment(Work))
     {
         const FCollisionPoint Delta{ .X = Target->Center.X - Body.State.Center.X, .Y = Target->Center.Y - Body.State.Center.Y };
         constexpr float CloseScale = 0.25f;
         const float DistanceSquared = Delta.X * Delta.X + Delta.Y * Delta.Y;
+
         if (!bFacingCheck || DirectionDistance(RotatedDirection(Delta), TableDirection) <= 1)
         {
             if (DistanceSquared <= RadiusSquared * CloseScale)
@@ -5558,6 +5596,7 @@ void LookAround(FObjectBody& Body, FRandom& Misc, const int32_t Step)
     // Unlike the original, a seeker in firing range keeps its aim: the look around turned an aimed heli one pose away and back, and a Visible-when-firing one blinked out meanwhile.
     // The draws still happen, so the Misc stream stays the original's.
     const bool bEngaged = Actor.Seeker && (Actor.Seeker->Work.RangeState & RangeFiring) != 0;
+
     if (State.Pose == State.TargetPose && Misc.Range(1, LookChanceRange) == LookChance)
     {
         const int LookPose = Misc.Range(0, LookPoseCount - 1) + 1;
@@ -5644,6 +5683,7 @@ bool AimAndFire(const FCombat& Combat, const FObjectBody& Body, FActor& Actor, c
     const FWeaponClass& Weapon = Combat.Weapons[*Seeker.Weapon];
     const FCollisionPoint Delta{ .X = Target.Center.X - Body.State.Center.X, .Y = Target.Center.Y - Body.State.Center.Y };
     const int FireRange = int(Weapon.FireRange);
+
     if (uint32_t(int64_t(Delta.X * Delta.X + Delta.Y * Delta.Y)) > uint32_t(FireRange * FireRange))
     {
         return false;
@@ -5787,6 +5827,7 @@ void StepDeathDrift(FDeathDrift& Drift, FPlayerState& Player, const FLevel& Leve
     const float X = Player.Position.X;
     const float Y = Player.Position.Y;
     const bool bOutside = X < 0.f || Y < 0.f || float(Level.WorldExtentX) <= X || float(Level.WorldExtentY) <= Y;
+
     if (!bOutside && TruncateLow(X) % Drift.TurnInterval != 0 && TruncateLow(Y) % Drift.TurnInterval != 0)
     {
         Player.Position = { .X = X + Drift.VelocityX, .Y = Y + Drift.VelocityY };
@@ -5841,6 +5882,7 @@ void UpdateSeeker(FCombat* const Combat, FObjectBody& Body, FSeeker& Seeker, con
     FActor& Actor = *Body.Actor;
     FRouteWork& Work = Seeker.Work;
     const FPlayerState* const Target = Seeker.bHasTarget ? Player : nullptr;
+
     if (Work.bOnSegment && !KeepSegment(Body, Work))
     {
         return;
@@ -6036,6 +6078,7 @@ bool StartRandomLeg(FRandomMove& Move, const FObjectBody& Body, const FTerrainCo
     int Top = 0;
     int Right = Terrain.GetMarkerWidth() - 1;
     int Bottom = Terrain.GetMarkerHeight() - 1;
+
     if (const int Range = int(Move.Range); Range != 0)
     {
         const FWorldCell Cell = CellOf(Body.State.Position);
@@ -6601,6 +6644,7 @@ void StepOrbiters(FCombat& Combat, const FLevel& Level, const std::span<FObjectB
         constexpr double WorldYScale = double(0.4472136f);
         const float OffsetX = float((double(Sine) - Cosine) * WorldXScale);
         const double OffsetY = (Cosine + double(Sine)) * WorldYScale;
+
         if (Class.VerticalAmplitude != 0.f)
         {
             const double Bob = std::sin(double(float(Clock)) * double(Class.VerticalPulsation) + double(Class.VerticalPhase)) * double(Class.VerticalAmplitude);
@@ -6881,6 +6925,7 @@ void StepProjectiles(FCombat& Combat, const uint32_t StepMilliseconds, const FTe
             constexpr double HeightPerSpeed = 10.f;
             const double Phase = Ammo.BouncePeriod != 0.f ? double(Shot.Age) / double(Ammo.BouncePeriod) : double(Shot.Age) * AgeScale;
             const int Height = int(std::sin(Phase) * (double(Shot.State.SpeedMagnitude) * HeightPerSpeed));
+
             if (const FWorldCell Cell = CellOf(Shot.State.Position); Height < 0 && Terrain.IsWater(Cell.X, Cell.Y))
             {
                 SpawnEffect(Combat, WaterSplashEffect, Shot.State.Position, 0.f);
@@ -6915,6 +6960,7 @@ void StepProjectiles(FCombat& Combat, const uint32_t StepMilliseconds, const FTe
         std::optional<FCollisionPoint> Contact = TerrainHit ? std::optional(TerrainHit->Point) : std::nullopt;
         FObjectBody* const Struck = FindStruckBody(Bodies, Moved, Shot.Owner, Contact);
         bool bPlayerStruck = false;
+
         if (Shot.Owner != Player.ObjectIndex)
         {
             const std::optional<FCollisionPoint> PlayerContact = IntersectCircles(Moved, { .Center = Player.State.Center, .Radius = Player.Radius });
@@ -6942,6 +6988,7 @@ void StepProjectiles(FCombat& Combat, const uint32_t StepMilliseconds, const FTe
             constexpr double KnockDamageScale = 0.1f;
             const float Knock = Shot.State.SpeedMagnitude * Ammo.Movement.Weight;
             const bool bHardKnock = IsHardKnock(Shot.State, Ammo.Movement, Delta);
+
             if (bHardKnock)
             {
                 ThrowBounceSpark(Combat, Ammo.BounceEffects, Shot.State.Position, WorldFromCollision(*Contact), Player.State.Position);
@@ -7322,6 +7369,7 @@ std::expected<std::string, std::string> VerifyDoors(FResourceArchive& Archive)
         constexpr FCollisionPoint FarAway{ .X = -100000.f, .Y = -100000.f };
         std::vector<FObjectBody> Bodies = CreateObjectBodies(*Level);
         std::expected<std::vector<FDoor>, std::string> Doors = CreateDoors(*Level, Archive, Bodies);
+
         if (!Doors)
         {
             return std::unexpected(std::format("{}: {}", Name, Doors.error()));
@@ -7371,6 +7419,7 @@ std::expected<std::string, std::string> VerifyDoors(FResourceArchive& Archive)
             const FLevelObject& Object = Level->Objects[Door.ObjectIndex];
             FPlayerInventory Rider{ .Keys = { FCarriedKey{ .Id = Door.Id } } };
             const std::string LevelPath = Name.substr(0, Name.size() - 4);
+
             if (const std::optional<std::string> Next = Run(Single, LiftBodies, { .X = Object.X, .Y = Object.Y }, Rider, RideMilliseconds); Next == Door.NextLevel)
             {
                 ++Ridden;
@@ -7415,6 +7464,7 @@ std::expected<std::string, std::string> VerifyMines(FResourceArchive& Archive)
     FMessages Messages;
     std::expected<FLevel, std::string> Level = LoadLevel(Archive, "underground\\t2u1");
     const std::optional<size_t> PlayerIndex = Level ? FindPlayerObject(*Level) : std::nullopt;
+
     if (!PlayerIndex)
     {
         return std::unexpected(Level ? std::string("no player") : Level.error());
@@ -7424,6 +7474,7 @@ std::expected<std::string, std::string> VerifyMines(FResourceArchive& Archive)
     const std::expected<FMovementClass, std::string> Class = ReadMovementClass(Level->Objects[*PlayerIndex]);
     const std::expected<FTerrainCollision, std::string> Terrain = BuildTerrainCollision(*Level);
     std::expected<FCombat, std::string> Combat = CreateCombat(*Level, Level->Objects[*PlayerIndex], Archive, Bodies);
+
     if (!Class || !Terrain || !Combat)
     {
         return std::unexpected(!Class ? Class.error() : !Terrain ? Terrain.error() : Combat.error());
@@ -7579,6 +7630,7 @@ std::expected<std::string, std::string> VerifyFireSurprises(FResourceArchive& Ar
     FMessages Messages;
     std::expected<FLevel, std::string> Level = LoadLevel(Archive, "underground\\t1u1");
     const std::optional<size_t> PlayerIndex = Level ? FindPlayerObject(*Level) : std::nullopt;
+
     if (!PlayerIndex)
     {
         return std::unexpected(Level ? std::string("no player") : Level.error());
@@ -7588,6 +7640,7 @@ std::expected<std::string, std::string> VerifyFireSurprises(FResourceArchive& Ar
     const std::expected<FMovementClass, std::string> Class = ReadMovementClass(Level->Objects[*PlayerIndex]);
     const std::expected<FTerrainCollision, std::string> Terrain = BuildTerrainCollision(*Level);
     std::expected<FCombat, std::string> Combat = CreateCombat(*Level, Level->Objects[*PlayerIndex], Archive, Bodies);
+
     if (!Class || !Terrain || !Combat)
     {
         return std::unexpected(!Class ? Class.error() : !Terrain ? Terrain.error() : Combat.error());
@@ -7703,6 +7756,7 @@ std::expected<std::string, std::string> VerifyDebris(FResourceArchive& Archive)
     FMessages Messages;
     std::expected<FLevel, std::string> Level = LoadLevel(Archive, "underground\\t1u1");
     const std::optional<size_t> PlayerIndex = Level ? FindPlayerObject(*Level) : std::nullopt;
+
     if (!PlayerIndex)
     {
         return std::unexpected(Level ? std::string("no player") : Level.error());
@@ -7712,6 +7766,7 @@ std::expected<std::string, std::string> VerifyDebris(FResourceArchive& Archive)
     const std::expected<FTerrainCollision, std::string> Terrain = BuildTerrainCollision(*Level);
     std::expected<FCombat, std::string> Combat = CreateCombat(*Level, Level->Objects[*PlayerIndex], Archive, Bodies);
     const std::expected<FMovementClass, std::string> Class = ReadMovementClass(Level->Objects[*PlayerIndex]);
+
     if (!Terrain || !Combat || !Class)
     {
         return std::unexpected(!Terrain ? Terrain.error() : !Combat ? Combat.error() : Class.error());
@@ -7778,6 +7833,7 @@ std::expected<std::string, std::string> VerifyWeldSeams(FResourceArchive& Archiv
         std::vector<FObjectBody> Bodies = CreateObjectBodies(*Level);
         const auto IsSeam = [&](const FObjectBody& Body) { return Level->Objects[Body.ObjectIndex].ClassName == SeamClass; };
         const auto First = std::ranges::find_if(Bodies, IsSeam);
+
         if (First == Bodies.end())
         {
             continue;
@@ -7787,6 +7843,7 @@ std::expected<std::string, std::string> VerifyWeldSeams(FResourceArchive& Archiv
         const std::expected<FTerrainCollision, std::string> Terrain = BuildTerrainCollision(*Level);
         std::expected<FCombat, std::string> Combat = CreateCombat(*Level, Level->Objects[*PlayerIndex], Archive, Bodies);
         const std::expected<FMovementClass, std::string> Class = ReadMovementClass(Level->Objects[*PlayerIndex]);
+
         if (!Terrain || !Combat || !Class)
         {
             return std::unexpected(!Terrain ? Terrain.error() : !Combat ? Combat.error() : Class.error());
@@ -7826,6 +7883,7 @@ std::expected<std::string, std::string> VerifyOrbiters(FResourceArchive& Archive
     FMessages Messages;
     std::expected<FLevel, std::string> Level = LoadLevel(Archive, "cpu\\t3p2");
     const std::optional<size_t> PlayerIndex = Level ? FindPlayerObject(*Level) : std::nullopt;
+
     if (!PlayerIndex)
     {
         return std::unexpected(Level ? std::string("no player") : Level.error());
@@ -7835,6 +7893,7 @@ std::expected<std::string, std::string> VerifyOrbiters(FResourceArchive& Archive
     const std::expected<FTerrainCollision, std::string> Terrain = BuildTerrainCollision(*Level);
     std::expected<FCombat, std::string> Combat = CreateCombat(*Level, Level->Objects[*PlayerIndex], Archive, Bodies);
     const std::expected<FMovementClass, std::string> Class = ReadMovementClass(Level->Objects[*PlayerIndex]);
+
     if (!Terrain || !Combat || !Class)
     {
         return std::unexpected(!Terrain ? Terrain.error() : !Combat ? Combat.error() : Class.error());
@@ -7844,6 +7903,7 @@ std::expected<std::string, std::string> VerifyOrbiters(FResourceArchive& Archive
     const size_t FinalIndex = Final != Bodies.end() ? Final->ObjectIndex : SIZE_MAX;
     const auto OnFinal = [&](const FOrbiter& Orbiter) { return Orbiter.Host == FinalIndex; };
     const size_t Orbiters = size_t(std::ranges::count_if(Combat->Orbiters, OnFinal));
+
     if (Final == Bodies.end() || Orbiters != 15)
     {
         return std::unexpected(std::format("the Final-PC has {} orbiters", Orbiters));
@@ -7974,6 +8034,7 @@ std::expected<std::string, std::string> VerifyCombat(FResourceArchive& Archive)
         const std::expected<FMovementClass, std::string> Class = ReadMovementClass(*PlayerObject);
         const std::expected<FTerrainCollision, std::string> Terrain = BuildTerrainCollision(*Level);
         std::expected<FCombat, std::string> Combat = CreateCombat(*Level, *PlayerObject, Archive, Bodies);
+
         if (!Class || !Terrain || !Combat)
         {
             return std::unexpected(std::format("{}: {}", Name, !Class ? Class.error() : !Terrain ? Terrain.error() : Combat.error()));

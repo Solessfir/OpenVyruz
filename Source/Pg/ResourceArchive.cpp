@@ -83,6 +83,7 @@ bool FResourceArchive::Open(const std::filesystem::path& Path)
     std::error_code Error;
     const uint64_t FileSize = std::filesystem::file_size(Path, Error);
     FArchiveHeader Header;
+
     if (!File || Error || !ReadAt(File, 0, &Header, sizeof(Header)))
     {
         return false;
@@ -173,6 +174,7 @@ bool WriteResourceArchive(const std::filesystem::path& Path, const std::vector<s
     const uint32_t EntryTableOffset = sizeof(FArchiveHeader);
     const uint32_t NameTableOffset = EntryTableOffset + uint32_t(EntryTable.size());
     const uint32_t DataOffset = NameTableOffset + uint32_t(NameTable.size());
+
     if (uint64_t{ DataOffset } + DataSize > UINT32_MAX)
     {
         return false;

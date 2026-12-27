@@ -211,6 +211,7 @@ FInfoLayout LayoutHelp(const FBindingTable& Bindings, const int32_t Scroll, cons
         const FBinding& Binding = Bindings[size_t(Setting.Action)];
         const uint32_t Code = Binding.Code & BindingCodeMask;
         const uint32_t Modifier = Binding.Modifier & BindingCodeMask;
+
         if (Code == 0)
         {
             continue;

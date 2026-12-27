@@ -448,6 +448,7 @@ std::optional<std::string> EditText(GLFWwindow* const Window, FRenderer& Rendere
         constexpr size_t EndKey = 6;
         constexpr size_t LeftKey = 7;
         const size_t RightKey = Down.size() - 1;
+
         if (Pressed(EscapeKey))
         {
             bCancelled = true;
@@ -1486,6 +1487,7 @@ void FadeMenuBackdrop(GLFWwindow* const Window, FRenderer& Renderer, const FMenu
     constexpr int FadeQuarters = 4;
     constexpr uint32_t GammaFadeStepMilliseconds = 50;
     constexpr uint32_t LineFadeStepMilliseconds = 25;
+
     if (bSound && GameAudio)
     {
         GameAudio->PlayFade();

@@ -119,6 +119,7 @@ std::expected<FMenuArt, std::string> FMenuArt::Load(FResourceArchive& Archive)
     auto Menu = LoadHudGaf(Archive, MenuPath);
     auto VMenu = Menu ? LoadHudGaf(Archive, VMenuPath) : std::unexpected(Menu.error());
     std::optional<std::vector<Font::FFont>> Fonts = VMenu ? LoadGafFonts(Archive, VMenuPath) : std::nullopt;
+
     if (!VMenu)
     {
         return std::unexpected(VMenu.error());

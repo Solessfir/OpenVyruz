@@ -81,6 +81,7 @@ std::optional<FTgaImage> DecodeTga(const std::span<const uint8_t> File)
     const size_t BytesPerPixel = Header->BitsPerPixel / BitsPerByte;
     const size_t PixelCount = size_t{ Header->Width } * Header->Height;
     size_t Offset = sizeof(FTgaHeader) + Header->IdLength;
+
     if (File.size() < Offset)
     {
         return std::nullopt;
@@ -94,6 +95,7 @@ std::optional<FTgaImage> DecodeTga(const std::span<const uint8_t> File)
         const size_t Done = Stored.size() / RgbaChannels;
         size_t Count = PixelCount - Done;
         bool bRun = false;
+
         if (Header->ImageType == CompressedTrueColor)
         {
             if (Offset >= File.size())

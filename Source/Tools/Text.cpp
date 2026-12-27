@@ -100,6 +100,7 @@ std::optional<std::vector<uint8_t>> FromUtf8(const std::string_view Text, const 
         const uint8_t Lead = uint8_t(Text[Index]);
         char32_t Code = 0;
         size_t Length = 1;
+
         if (Lead < 0x80)
         {
             Code = Lead;

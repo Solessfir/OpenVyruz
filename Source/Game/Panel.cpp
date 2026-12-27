@@ -117,6 +117,7 @@ std::expected<std::pair<std::vector<Gaf::FFrame>, std::vector<Gaf::FAnimation>>,
     const std::optional<std::vector<uint8_t>> File = Archive.Read(Path);
     std::optional<std::vector<Gaf::FFrame>> Bitmaps = File ? Gaf::LoadFrames(*File) : std::nullopt;
     std::optional<std::vector<Gaf::FAnimation>> Animations = Bitmaps ? Gaf::LoadAnimations(*File, Bitmaps->size()) : std::nullopt;
+
     if (!Animations)
     {
         return std::unexpected(std::format("Cannot load {}", Path));
@@ -167,6 +168,7 @@ std::expected<FPanel, std::string> FPanel::Load(FResourceArchive& Archive)
     auto Panel = LoadHudGaf(Archive, PanelPath);
     auto VPanel = Panel ? LoadHudGaf(Archive, VPanelPath) : std::unexpected(Panel.error());
     auto Bonus = VPanel ? LoadHudGaf(Archive, BonusPath) : std::unexpected(VPanel.error());
+
     if (!Bonus)
     {
         return std::unexpected(Bonus.error());
@@ -176,6 +178,7 @@ std::expected<FPanel, std::string> FPanel::Load(FResourceArchive& Archive)
     std::optional<std::vector<Font::FFont>> BonusFonts = LoadGafFonts(Archive, BonusPath);
     constexpr size_t FontCount = 3;
     constexpr size_t BonusFontCount = 6;
+
     if (!Fonts || Fonts->size() < FontCount || !BonusFonts || BonusFonts->size() < BonusFontCount)
     {
         return std::unexpected(std::format("{} or {} lacks its fonts", PanelPath, BonusPath));
@@ -508,6 +511,7 @@ std::vector<FHudSprite> FPanel::DrawShade(const int ViewWidth, const int ViewHei
     constexpr int ShadeTop = 16;
     std::vector<FHudSprite> Out;
     const FSlot& Square = Slots[BlackSquareSlot];
+
     if (Square.Animation.Frames.empty())
     {
         return Out;
@@ -551,6 +555,7 @@ std::vector<FHudSprite> FPanel::DrawTypedPage(const size_t Font, const std::stri
     constexpr int LineStep = 25;
     constexpr int32_t TabStop = 64;
     std::vector<FHudSprite> Out;
+
     if (Font == 0 || Font > BonusFonts.size())
     {
         return Out;
@@ -646,6 +651,7 @@ std::vector<FHudSprite> FPanel::Draw(const FPanelValues& Values, const std::span
     const float Bottom = float(ViewHeight - 1);
     constexpr uint32_t MillisecondsPerMinute = 60000;
     constexpr uint32_t MillisecondsPerSecond = 1000;
+
     if (Mode >= TextMode && Details.bTvBorders)
     {
         // The TV borders (option flag 0x20): each bar stretched along its edge of the view.
@@ -851,6 +857,7 @@ std::vector<FRadarDot> FindRadarDots(const FLevel& Level, const std::span<const 
         const FObjectBody* const Body = BodyOf[Index];
         const FCollisionPoint Position = Index == PlayerIndex ? Player : Body ? Body->State.Position : FCollisionPoint{ .X = Object.X, .Y = Object.Y };
         const bool bItem = Object.SubType == "item";
+
         if (Object.bRemoved || std::ranges::contains(HiddenKinds, Object.SubType) || (Body && Body->bPassable) ||
             std::abs(int(Position.X) / int(BlockWidth) - PlayerCellX) > CellRangeX || std::abs(int(Position.Y) / int(BlockHeight) - PlayerCellY) > CellRangeY)
         {

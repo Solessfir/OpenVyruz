@@ -51,6 +51,7 @@ std::optional<std::filesystem::path> PickFolder(const char* const Title)
     const HRESULT Initialized = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
     std::optional<std::filesystem::path> Result;
     IFileOpenDialog* Dialog = nullptr;
+
     if (SUCCEEDED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&Dialog))))
     {
         FILEOPENDIALOGOPTIONS Options = 0;

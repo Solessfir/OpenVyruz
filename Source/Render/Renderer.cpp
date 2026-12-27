@@ -768,6 +768,7 @@ void FRenderer::UploadTexture(const VkImage Image, const uint32_t Width, const u
     VkBuffer Staging = VK_NULL_HANDLE;
     VkDeviceMemory OneOffMemory = VK_NULL_HANDLE;
     VkDeviceSize BufferOffset = 0;
+
     if (bBatched)
     {
         constexpr VkDeviceSize SlabMinBytes = 16u << 20;
@@ -1211,6 +1212,7 @@ void FRenderer::DrawSprite(const FSpriteSheet& Sheet, const size_t FrameIndexInS
     const float Y = CellY + ShiftY;
     const float PivotX = CellPivotX + ShiftX;
     const float PivotY = CellPivotY + ShiftY;
+
     if (Sheet.Texture >= Textures.size() || FrameIndexInSheet >= Sheet.Frames.size())
     {
         return;
@@ -1221,6 +1223,7 @@ void FRenderer::DrawSprite(const FSpriteSheet& Sheet, const size_t FrameIndexInS
     // DrawGobFrame at 00466f40 mirrors around the sprite origin, including the cropped bitmap offset.
     // ponytail: scales the trimmed bitmap around the cell origin; DrawGobFrame truncates the scaled cell size and trim to whole pixels.
     const uint32_t Columns = std::min(Frame.Width, VisibleColumns);
+
     if (Columns == 0)
     {
         return;
@@ -1233,6 +1236,7 @@ void FRenderer::DrawSprite(const FSpriteSheet& Sheet, const size_t FrameIndexInS
     const float Top = Y + (bMirrorY ? -float(Frame.TrimY) * ScaleY - Height : float(Frame.TrimY) * ScaleY);
     // A turned frame may reach anywhere within its farthest corner's distance of the pivot.
     const float Reach = RotationDegrees != 0.f ? std::max(std::hypot(Left - PivotX, Top - PivotY), std::hypot(Left + Width - PivotX, Top + Height - PivotY)) : 0.f;
+
     if (RotationDegrees != 0.f ? PivotX - Reach >= ScreenWidth || PivotY - Reach >= ScreenHeight || PivotX + Reach <= 0.f || PivotY + Reach <= 0.f
                                : Left >= ScreenWidth || Top >= ScreenHeight || Left + Width <= 0.f || Top + Height <= 0.f)
     {
@@ -1318,6 +1322,7 @@ void FRenderer::DrawGamma()
     static constexpr int32_t ChannelMax = 0xff;
     const uint32_t Lift = Pack([](const int32_t Value) { return std::max(Value, 0); });
     const uint32_t Darken = Pack([](const int32_t Value) { return Value < 0 ? std::min(1 - Value, ChannelMax) : 0; });
+
     if (Lift == 0 && Darken == 0)
     {
         return;
@@ -1419,6 +1424,7 @@ void FRenderer::EndFrame()
     FFrame& Frame = Frames[FrameIndex];
     const VkCommandBuffer Cmd = Frame.CommandBuffer;
     const VkImage Image = SwapchainImages[ImageIndex];
+
     if (CaptureSize && bCanCapture && CaptureBuffer == VK_NULL_HANDLE)
     {
         vkCmdEndRendering(Cmd);

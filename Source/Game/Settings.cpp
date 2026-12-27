@@ -134,6 +134,7 @@ FSettings LoadSettings(FResourceArchive& Archive, const std::filesystem::path& C
         constexpr std::string_view KeyEnd = " \t=";
         const std::string Key = Lower(Row.substr(0, Row.find_first_of(KeyEnd)));
         std::string_view Value = Trim(Row.substr(std::min(Row.size(), Row.find_first_of(KeyEnd))));
+
         if (Value.starts_with('='))
         {
             Value = Trim(Value.substr(1));

@@ -65,6 +65,7 @@ void StepPlayerVoices(const uint32_t Clock, const bool bFiring)
     static uint32_t LastQuiet = 0;
     static uint32_t LastFire = 0;
     constexpr uint32_t PickMask = 7;
+
     if (bFiring)
     {
         constexpr uint32_t CheerAfter = 3000;
@@ -77,6 +78,7 @@ void StepPlayerVoices(const uint32_t Clock, const bool bFiring)
         constexpr std::array Cheers = { EVoice::Ariba, EVoice::Yeepee, EVoice::Yeah };
         constexpr uint32_t CheerDelay = 300;
         constexpr uint32_t CheerDuration = 2000;
+
         if (const uint32_t Pick = Clock & PickMask; Pick < Cheers.size())
         {
             QueueVoice(Cheers[Pick], CheerDelay, CheerDuration, 0);

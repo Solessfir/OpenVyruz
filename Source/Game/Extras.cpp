@@ -103,6 +103,7 @@ void ShowTextPage(GLFWwindow* const Window, FRenderer& Renderer, FResourceArchiv
     const std::optional<std::vector<uint8_t>> ImageFile = Archive.Read(ImagePath);
     const std::optional<std::vector<uint8_t>> TextFile = Archive.Read(TextPath);
     const std::optional<Gaf::FFrame> Image = ImageFile ? LoadTga(*ImageFile) : std::nullopt;
+
     if (!Image || !TextFile)
     {
         return;
@@ -239,6 +240,7 @@ void ShowCredits(GLFWwindow* const Window, FRenderer& Renderer, FResourceArchive
     constexpr float RisePerStep = 0.5f;
     const std::optional<FObjectGaf> Picture = LoadObjectGaf(Archive, "common\\data\\extra\\credits.gaf");
     const std::optional<std::vector<uint8_t>> TextFile = Archive.Read(std::format("common\\data\\extra\\credits-{}.txt", TextSuffix()));
+
     if (!Picture || Picture->Animations.empty() || Picture->Animations.front().Frames.empty() || !TextFile)
     {
         return;
@@ -378,6 +380,7 @@ void ShowSlides(GLFWwindow* const Window, FRenderer& Renderer, const std::vector
         const auto Pressed = [&](const EControl Control) { return Down[Control] && !WasDown[Control]; };
         const double Scroll = std::exchange(SlideScroll, 0.);
         EStep Step = EStep::Stay;
+
         if (Pressed(EscapeKey))
         {
             Step = EStep::Exit;
@@ -587,6 +590,7 @@ void ShowScores(GLFWwindow* const Window, FRenderer& Renderer, FResourceArchive&
     const std::filesystem::path Path = GameFolder / "vz.sco";
     FScoreTable Table = ReadScores(Path);
     const size_t Rank = Record ? InsertScore(Table, *Record) : 0;
+
     if (Rank != 0 && !WriteScores(Path, Table))
     {
         std::fprintf(stderr, "Cannot write %s\n", Path.string().c_str());

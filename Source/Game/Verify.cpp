@@ -187,6 +187,7 @@ int VerifyLevels(FResourceArchive& Archive)
                 const int BaseIndex = Path == &Object.GafPath ? Object.GafIndex : Object.ShadowIndex;
                 const bool bShadow = Path == &Object.ShadowGafPath;
                 const int PoseCount = ObjectPoseCount(Object, bShadow);
+
                 if (BaseIndex > 0 && CheckedGafs.contains(*Path))
                 {
                     const auto& Animations = CheckedGafs.at(*Path);

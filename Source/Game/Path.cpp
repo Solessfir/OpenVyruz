@@ -229,6 +229,7 @@ uint32_t SelectCorners(FCollisionPoint From, FCollisionPoint To, const FPathObst
     const FCollisionPoint Min{ .X = float(double(Obstacle.Min.X) - (double(HalfExtent.X) + CornerClearance)), .Y = float(double(Obstacle.Min.Y) - (double(HalfExtent.Y) + CornerClearance)) };
     const FCollisionPoint Max{ .X = float(double(HalfExtent.X) + CornerClearance + Obstacle.Max.X), .Y = float(double(HalfExtent.Y) + CornerClearance + Obstacle.Max.Y) };
     uint32_t NearSides = 0;
+
     if (Min.X < From.X && From.X <= Obstacle.Min.X)
     {
         NearSides |= Left;
@@ -526,6 +527,7 @@ std::expected<void, std::string> VerifyPathSearch()
     const std::array Obstacles{ FPathObstacle{ .Min = { .X = 40.f, .Y = -10.f }, .Max = { .X = 60.f, .Y = 10.f } } };
     const std::array EqualEndpoints{ Obstacles[0], Obstacles[0] };
     const FPathQuery EqualQuery(EqualEndpoints, false);
+
     if (EqualQuery.FindCrossing(From, To, HalfExtent) != 1 || EqualQuery.FindCrossing(To, From, HalfExtent) != 0 ||
         !EqualQuery.FindCrossing({ .X = 40.f, .Y = 0.f }, To, HalfExtent))
     {

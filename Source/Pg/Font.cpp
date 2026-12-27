@@ -54,6 +54,7 @@ std::optional<std::vector<Font::FFont>> Font::LoadFonts(const std::span<const ui
     // v-inventory.gaf's single font has a 64-byte record, without the shadow fields; the exe leaves what a short record lacks undefined, so it reads as zero here.
     const uint32_t RecordSize = Gaf::ReadEntryRecordSize(File, Gaf::Tag("FNT_")).value_or(sizeof(FFontRecord));
     constexpr uint32_t ShortestRecord = offsetof(FFontRecord, DrawMode);
+
     if (!Slots || RecordSize < ShortestRecord || (*Slots)[FontRecordSlot].size() % RecordSize != 0)
     {
         return std::nullopt;

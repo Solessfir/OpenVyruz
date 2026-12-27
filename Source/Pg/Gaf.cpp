@@ -409,6 +409,7 @@ std::vector<uint8_t> Gaf::LzssEncode(const std::span<const uint8_t> Input)
         size_t BestLength = 0;
         size_t BestSource = 0;
         const size_t Longest = std::min(MaxMatch, Input.size() - Index);
+
         if (Longest >= MinMatch)
         {
             size_t Probes = MaxProbes;
@@ -475,6 +476,7 @@ std::optional<std::vector<Gaf::FContainerEntry>> Gaf::ReadContainer(const std::s
         // GafReadData at 00453c90 seeks each entry at the offset its descriptor gives.
         const std::optional<FRecord> Data = Descriptor ? ReadRecord(File, Descriptor->DataOffset) : std::nullopt;
         std::optional<FSlots> Slots = Data && Data->Tag == Item->Tag ? ReadSlots(Data->Payload) : std::nullopt;
+
         if (!Slots)
         {
             return std::nullopt;
@@ -636,6 +638,7 @@ std::optional<std::vector<uint8_t>> Gaf::WriteBitmaps(const std::span<const uint
         const FFrame& Frame = Frames[Index];
         FBitmapHeader Header = Index < Headers.size() ? Headers[Index] : Headers.front();
         const size_t PixelBytes = Frame.Pixels.size() * BytesPerPixel;
+
         if (Frame.Width == 0 || Frame.Height == 0 || Frame.Width > MaxFrameDimension || Frame.Height > MaxFrameDimension ||
             Frame.Pixels.size() != size_t{ Frame.Width } * Frame.Height)
         {
@@ -789,6 +792,7 @@ std::optional<std::vector<Gaf::FAnimation>> Gaf::LoadAnimations(const std::span<
             const FAnimationFrameRecord Frame = *ReadStruct<FAnimationFrameRecord>((*Slots)[AnimationFrameSlot], FrameOffset);
             const bool bMirrorX = (Frame.DrawFlags & MirrorXFlag) != 0;
             const bool bMirrorY = (Frame.DrawFlags & MirrorYFlag) != 0;
+
             if (Frame.BitmapIndex > BitmapCount || (bMirrorX && Frame.OffsetX == std::numeric_limits<int32_t>::min()) ||
                 (bMirrorY && Frame.OffsetY == std::numeric_limits<int32_t>::min()))
             {
@@ -879,6 +883,7 @@ bool Gaf::WriteAnimations(std::vector<FContainerEntry>& Entries, const std::span
     const auto Anm = std::ranges::find(Entries, Tag("ANM_"), &FContainerEntry::Tag);
     const auto Nam = std::ranges::find(Entries, Tag("NAM_"), &FContainerEntry::Tag);
     const bool bNamed = std::ranges::any_of(Animations, [](const FAnimation& Animation) { return !Animation.Name.empty(); });
+
     if (Anm == Entries.end() || (Nam == Entries.end() && bNamed))
     {
         return Anm == Entries.end() && Animations.empty();
